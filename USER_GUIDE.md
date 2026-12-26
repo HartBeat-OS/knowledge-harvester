@@ -51,7 +51,7 @@ The library is saved under the selected destination / platform / creator name / 
 
 ### Source description and hashtags
 
-New online Creator Library items and direct URL downloads save the original description as description.txt and published hashtags as hashtags.txt (one per line, case-insensitive duplicates removed). Only available source metadata is saved; plain keyword tags are not assumed to be hashtags. Prior completed items and sidecars are not modified or backfilled. Local media, screenshots and screen/system audio captures do not invent source descriptions or hashtags.
+New online Creator Library items and direct URL downloads save the original description as description.txt and published hashtags as hashtags.txt (one per line, case-insensitive duplicates removed). Only available source metadata is saved; plain keyword tags are not assumed to be hashtags. A trailing hashtag cut off by an ellipsis is excluded unless independently present as a complete hashtag. Valid short tags are kept even when longer tags share their prefix. When generating a new Step 3 package from an older item, the copied hashtags can be corrected only when a visible clipping marker and a longer matching complete source tag corroborate the truncation. Ambiguous legacy entries are retained. Prior completed items, source sidecars and previously exported ZIPs are not modified or backfilled. Local media, screenshots and screen/system audio captures do not invent source descriptions or hashtags.
 
 ## Local Whisper settings
 

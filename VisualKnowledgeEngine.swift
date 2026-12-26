@@ -94,6 +94,21 @@ enum VisualKnowledgeEngine {
             } else if name == "transcript.md" {
                 guard let body = try? String(contentsOf: src, encoding: .utf8),
                       !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            } else if name == "hashtags.txt",
+                      let body = try? String(contentsOf: src, encoding: .utf8) {
+                // Only the first transcript heading can be source-title evidence. Never mine speech
+                // or rewrite existing sidecars; repair corroborated clipped tokens in the new copy.
+                let transcript = try? String(contentsOf: payload.appendingPathComponent("transcript.md"), encoding: .utf8)
+                let heading = transcript?.components(separatedBy: .newlines).first
+                let title = heading.flatMap { $0.hasPrefix("# ") ? String($0.dropFirst(2)) : nil }
+                let description = try? String(contentsOf: payload.appendingPathComponent("description.txt"), encoding: .utf8)
+                let cleaned = SourceMetadata.cleanLegacyHashtagText(body, description: description, title: title)
+                if cleaned != body {
+                    guard !cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                    try Data(cleaned.utf8).write(to: payload.appendingPathComponent(name), options: .withoutOverwriting)
+                    copied.append(name)
+                    continue
+                }
             }
             try fm.copyItem(at: src, to: payload.appendingPathComponent(name))
             copied.append(name)

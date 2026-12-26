@@ -130,10 +130,10 @@ enum VisualKnowledgeTests {
         let managed = item.appendingPathComponent("video.mp4")
         try FileManager.default.copyItem(at: src, to: managed)
         let fixture: [String: String] = [
-            "transcript.md": "# Example transcript\n\nAuthentic fixture text.",
-            "hashtags.txt": "#Example\n",
+            "transcript.md": "# Example transcript #Herme...\n\nAuthentic fixture text.",
+            "hashtags.txt": "#Example\n#HermesDesktop\n#AI\n#AItools\n#Herme\n",
             "source-url.txt": "https://example.com/media\n",
-            "description.txt": "Slide description from the source.",
+            "description.txt": "Slide description from the source. #HermesDesktop #AI #AItools",
             "metadata.json": "{\"internal\":true}",
             "captions.srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
             "audio.mp3": "Fixture: not media to export.",
@@ -163,10 +163,16 @@ enum VisualKnowledgeTests {
         let expectedTop = Set(["transcript.md", "transcript-timestamped.md", "description.md", "hashtags.txt", "source-url.txt", "knowledge-package.md", "Snapshots"])
         let top = try FileManager.default.contentsOfDirectory(atPath: exported.path)
         precondition(Set(top) == expectedTop)
-        for name in ["transcript.md", "hashtags.txt", "source-url.txt"] {
+        for name in ["transcript.md", "source-url.txt"] {
             let bytes = try Data(contentsOf: exported.appendingPathComponent(name))
             precondition(bytes == Data(fixture[name]!.utf8))
         }
+        let cleanTagBytes = Data("#Example\n#HermesDesktop\n#AI\n#AItools\n".utf8)
+        let exportedTags = try Data(contentsOf: exported.appendingPathComponent("hashtags.txt"))
+        let localTags = try Data(contentsOf: output.appendingPathComponent("hashtags.txt"))
+        let originalTags = try Data(contentsOf: item.appendingPathComponent("hashtags.txt"))
+        precondition(exportedTags == cleanTagBytes && localTags == cleanTagBytes)
+        precondition(originalTags == Data(fixture["hashtags.txt"]!.utf8))
         let markdown = try String(contentsOf: exported.appendingPathComponent("transcript-timestamped.md"), encoding: .utf8)
         precondition(markdown.contains("00:00:00,000 --> 00:00:02,000") && markdown.contains("Authentic fixture cue."))
         let description = try String(contentsOf: exported.appendingPathComponent("description.md"), encoding: .utf8)

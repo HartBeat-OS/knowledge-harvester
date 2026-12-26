@@ -1,5 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10885)
+# v1.8.4 RC9 — development candidate (build 10886)
 
+- Revised RC9 build 10886: exclude visibly clipped trailing hashtags in extractor titles/descriptions (ASCII or Unicode ellipsis) unless independently present as complete source tags. New Step 3 packages remove a corroborated clipped token from legacy sidecars without changing original files or earlier ZIPs; preserve genuine short tags and ambiguous legacy entries.
 - Make Step 3 opt-in for URL Video and Screen Capture; direct Local Video skips the numbered Step 2 instruction but retains action navigation. Screen Capture checkbox reads “Automatically Run Step 3 Harvesting Frames from Video” (build 10885). Automatic acquisition uses the saved video, not a stale manually selected file. Batch Mode retains its existing controls.
 - Group video count and filenames at the top of Step 3.
 - Revised RC9 build 10884: one Whisper recognition pass writes both Markdown and SRT in URL, local media, screen/system audio, batch and Step 3 workflows. Source captions generate a matching pair without Whisper. Step 3 reuses existing library transcripts/cues; legacy plain-only text is kept without retranscription. Automatic Step 3 never retries failed/missing speech recognition; manual generation is available when no transcript exists. Paired outputs preserve earlier files.
