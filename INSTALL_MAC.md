@@ -1,6 +1,6 @@
 # HartBeat OS Knowledge Harvester — macOS setup and installation
 
-Version-matched setup for v1.8.4 RC9 (build 10890), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
+Version-matched setup for v1.8.4 RC9 (build 10891), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
 
 ## Requirements
 
@@ -67,7 +67,7 @@ APP="/Applications/HartBeat OS Knowledge Harvester.app"
 open "$APP"
 ```
 
-Expected: version 1.8.4, build 10890, with release-candidate marker RC9, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
+Expected: version 1.8.4, build 10891, with release-candidate marker RC9, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
 
 ## macOS recording permissions
 

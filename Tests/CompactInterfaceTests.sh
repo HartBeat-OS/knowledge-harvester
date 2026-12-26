@@ -19,6 +19,11 @@ grep -A2 -F 'if activeAction.showsScreenCaptureSetup {' main.swift | grep -Fq 's
 screen_setup=$(awk '/private var screenCaptureSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
 grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$screen_setup"
 grep -Fq 'Label("Screen capture setup", systemImage: "record.circle")' <<< "$screen_setup"
+grep -A1 -F 'if !appBusy && !model.isCapturing {' <<< "$screen_setup" | grep -Fq 'Text("Click the button below to start screen capturing.")'
+test "$(grep -Fc 'Click the button below to start screen capturing.' main.swift)" = 1
+screen_instruction_line=$(grep -nF 'Click the button below to start screen capturing.' <<< "$screen_setup" | cut -d: -f1)
+screen_action_line=$(grep -nF 'actionControls' <<< "$screen_setup" | cut -d: -f1)
+test "$screen_instruction_line" -lt "$screen_action_line"
 grep -Fq 'actionControls' <<< "$screen_setup"
 grep -Fq 'automaticVisualToggle' <<< "$screen_setup"
 grep -Fq 'strokeBorder(Color.red.opacity(0.65), lineWidth: 1)' <<< "$screen_setup"

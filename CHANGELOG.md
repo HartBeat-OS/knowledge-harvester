@@ -1,5 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10890)
+# v1.8.4 RC9 — development candidate (build 10891)
 
+- RC9 build 10891: add “Click the button below to start screen capturing.” immediately above the red action button when idle. Hide during recording or busy; retain Stop and existing global removal of generic idle download status.
 - RC9 build 10890: retain only the original brief instruction immediately above the URL Video action in its green panel; remove both redundant idle messages and the conditional URL-form helper. No change to URL validation, processing, or opt-in Step 3.
 - RC9 build 10889: replace the technical HTTPS hint with a plain-language instruction beside the URL field, changing it to a clear harvesting instruction once a complete URL is entered. No generic idle status, duplicate instructions, or acquisition logic changes.
 - RC9 build 10888: keep URL input and platform in numbered green Step 2; place URL Video action, Change, help and automatic Step 3 checkbox together in a separate matching green-bordered action panel. Move conditional HTTPS guidance into the URL setup, remove generic idle download status, retain real processing/error/completion messages. Screen Capture red panel unchanged.

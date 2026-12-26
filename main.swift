@@ -1914,6 +1914,11 @@ struct ContentView: View {
             .background(Color.red.opacity(0.21))
             .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 6) {
+                if !appBusy && !model.isCapturing {
+                    Text("Click the button below to start screen capturing.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 actionControls
                 automaticVisualToggle
             }
