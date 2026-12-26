@@ -16,14 +16,17 @@ grep -Fq 'setupExpanded = choice.showsDirectDownloadSetup' main.swift
 grep -Fq 'setupExpanded = action.showsDirectDownloadSetup' main.swift
 grep -A2 -F 'if activeAction.showsDirectDownloadSetup {' main.swift | grep -Fq 'downloadSetup'
 grep -A2 -F 'if activeAction.showsInlineAutomaticVisualOption {' main.swift | grep -Fq 'automaticVisualToggle'
-grep -Fq 'Text(activeAction.selectedActionCaption).font(.caption.weight(.semibold)).foregroundStyle(.primary)' main.swift
+grep -Fq 'Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.primary)' main.swift
 grep -Fq 'showsDirectDownloadSetup ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"' CompactActionPolicy.swift
 grep -Fq 'Text("Video URL")' main.swift
 if grep -Fq 'Video URL (optional for Screen Capture)' main.swift || grep -Fq 'Local video setup' main.swift; then
     echo 'Obsolete shared setup remains.' >&2; exit 1
 fi
-test "$(grep -Fc 'Toggle("Automatically Run Step 3 after video is harvested", isOn: $autoVisual)' main.swift)" = 1
-grep -A4 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
+grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
+grep -Fq 'Automatically Run Step 3 after local video is processed' main.swift
+grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
+grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
+grep -Fq 'if self == .localVisual { return nil }' CompactActionPolicy.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift
 grep -Fq 'func beginScreenCapture(sourceURL: String = "", onVideoReady: VideoReadyHandler? = nil)' main.swift
 grep -Fq 'let suppliedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)' main.swift
@@ -256,13 +259,16 @@ grep -Fq 'ScreenshotOutput.copyPNG(imageData, to: .general)' StillCapture.swift
 grep -Fq 'saved.copiedToClipboard' main.swift
 grep -Fq 'if saved.copyRequested {' main.swift
 grep -Fq 'Clipboard unchanged.' main.swift
-grep -Fq 'NSButton(checkboxWithTitle: "Automatically copy screen shot to clipboard"' StillCapture.swift
-grep -Fq 'copyClipboard.state = ScreenshotOutput.shouldCopyToClipboard() ? .on : .off' StillCapture.swift
-grep -Fq 'ScreenshotOutput.rememberCopyToClipboard(copyToClipboardAfterCapture)' StillCapture.swift
-grep -Fq 'copyToClipboardAfterCapture: copyToClipboardAfterCapture,' StillCapture.swift
-grep -Fq 'copyToClipboardAfterCapture: Bool = false' ScreenshotOutput.swift
-grep -Fq 'copiedToClipboard: copyToClipboardAfterCapture && copy(originalPNG)' ScreenshotOutput.swift
-echo 'Screen Shot action and opt-in clipboard wiring checks passed.'
+grep -Fq 'NSButton(checkboxWithTitle: "Automatically copy original screenshot to clipboard"' StillCapture.swift
+grep -Fq 'copyTransparent.state = clipboardChoice == .transparent ? .on : .off' StillCapture.swift
+grep -Fq 'ScreenshotOutput.rememberClipboardChoice(clipboardChoice)' StillCapture.swift
+grep -Fq 'clipboardChoice: clipboardChoice,' StillCapture.swift
+grep -Fq 'clipboardChoice: ClipboardChoice = .none' ScreenshotOutput.swift
+grep -Fq 'case .original: copied = copy(originalPNG)' ScreenshotOutput.swift
+grep -Fq 'if sender === copyOriginal { copyTransparent.state = .off }' StillCapture.swift
+grep -Fq 'if !copyTransparent.isEnabled { copyTransparent.state = .off }' StillCapture.swift
+grep -Fq 'if savedFormats.contains(.transparent)' ScreenshotOutput.swift
+echo 'Screen Shot action and mutually exclusive opt-in clipboard wiring checks passed.'
 # Native screenshot checkbox, preference and successful-result-only Finder wiring.
 grep -Fq 'NSButton(checkboxWithTitle: "Open destination folder after capture"' StillCapture.swift
 grep -Fq 'openFolder.state = ScreenshotOutput.shouldOpenFolder() ? .on : .off' StillCapture.swift
@@ -300,3 +306,7 @@ if grep -E '\.automatic|requireGraphicPalette' BackgroundRemoval.swift Screensho
 fi
 grep -Fq '"$ROOT/Tests/BackgroundRemovalTests.swift"' build-mac.sh
 echo 'Screenshot output-format and local intelligent background-mode wiring checks passed.'
+
+# Explicit microphone access only in the opt-in recording path. OS/file-picker prompts remain a GUI test.
+test "$(grep -l 'AVCaptureDevice.requestAccess(for: .audio)' ./*.swift | wc -l | tr -d ' ')" = 1
+grep -Fq 'if options.includesMicrophone { try await authorizeMicrophone() }' Capture.swift

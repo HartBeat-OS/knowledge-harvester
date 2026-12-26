@@ -11,12 +11,16 @@ struct ScreenshotOutputTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         precondition(!ScreenshotOutput.shouldOpenFolder(from: defaults))
-        precondition(!ScreenshotOutput.shouldCopyToClipboard(from: defaults))
-        ScreenshotOutput.rememberCopyToClipboard(true, in: defaults)
-        precondition(ScreenshotOutput.shouldCopyToClipboard(from: UserDefaults(suiteName: suite)!))
+        precondition(ScreenshotOutput.restoredClipboardChoice(from: defaults) == .none)
+        defaults.set(true, forKey: "hartbeatScreenshotAutomaticallyCopyToClipboard")
+        precondition(ScreenshotOutput.restoredClipboardChoice(from: defaults) == .original)
+        ScreenshotOutput.rememberClipboardChoice(.original, in: defaults)
+        precondition(ScreenshotOutput.restoredClipboardChoice(from: UserDefaults(suiteName: suite)!) == .original)
         precondition(!ScreenshotOutput.shouldOpenFolder(from: defaults))
-        ScreenshotOutput.rememberCopyToClipboard(false, in: defaults)
-        precondition(!ScreenshotOutput.shouldCopyToClipboard(from: UserDefaults(suiteName: suite)!))
+        ScreenshotOutput.rememberClipboardChoice(.none, in: defaults)
+        precondition(ScreenshotOutput.restoredClipboardChoice(from: defaults) == .none)
+        precondition(ScreenshotOutput.ClipboardChoice.transparent.available(with: [.png]) == .none)
+        precondition(ScreenshotOutput.ClipboardChoice.transparent.available(with: [.transparent]) == .transparent)
         precondition(ScreenshotOutput.restoredFormats(from: defaults) == [.png])
         ScreenshotOutput.rememberOpenFolder(true, in: defaults)
         precondition(ScreenshotOutput.shouldOpenFolder(from: UserDefaults(suiteName: suite)!))
@@ -65,7 +69,7 @@ struct ScreenshotOutputTests {
             let stem = "capture-\(mask)"
             let expected = all.filter { formats.contains($0) }
             let result = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: root, stem: stem,
-                formats: formats, openFolderAfterCapture: mask == 7, copyToClipboardAfterCapture: true, encodeJPG: {
+                formats: formats, openFolderAfterCapture: mask == 7, clipboardChoice: .original, encodeJPG: {
                     precondition(formats.contains(.jpg)); return jpg
                 }, encodeTransparent: {
                     precondition(formats.contains(.transparent)); return transparent
@@ -122,13 +126,30 @@ struct ScreenshotOutputTests {
             precondition(opened == (mask % 2 == 0 ? true : nil))
         }
         let partial = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: root, stem: "partial",
-            formats: [.png, .jpg, .transparent], openFolderAfterCapture: true, copyToClipboardAfterCapture: true,
+            formats: [.png, .jpg, .transparent], openFolderAfterCapture: true, clipboardChoice: .original,
             encodeJPG: { jpg }, encodeTransparent: { throw ScreenshotImageError.noForeground },
             copy: { ScreenshotOutput.copyPNG($0, to: board) })
         precondition(partial.formats == [.png, .jpg] && partial.failures.count == 1 && partial.copyRequested && partial.copiedToClipboard)
         precondition(board.data(forType: .png) == png)
         precondition(!FileManager.default.fileExists(atPath: root.appendingPathComponent("partial-BG-Transparent.png").path))
         precondition(partial.openDestinationIfRequested { _ in false } == false)
+        ScreenshotOutput.rememberClipboardChoice(.transparent, in: defaults)
+        precondition(ScreenshotOutput.restoredClipboardChoice(from: defaults) == .transparent)
+        ScreenshotOutput.rememberFormats([.png], in: defaults)
+        precondition(ScreenshotOutput.restoredClipboardChoice(from: defaults) == .none)
+        let transparentCopy = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: root, stem: "transparent-copy",
+            formats: [.png, .transparent], clipboardChoice: .transparent,
+            encodeJPG: { jpg }, encodeTransparent: { transparent }, copy: { ScreenshotOutput.copyPNG($0, to: board) })
+        precondition(transparentCopy.copiedToClipboard && transparentCopy.clipboardChoice == .transparent)
+        precondition(board.data(forType: .png) == transparent)
+        let clipboardBeforeFailure = board.changeCount
+        let failedTransparent = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: root, stem: "transparent-failed",
+            formats: [.png, .transparent], clipboardChoice: .transparent,
+            encodeJPG: { jpg }, encodeTransparent: { throw ScreenshotImageError.noForeground },
+            copy: { _ in preconditionFailure("Missing transparent output must not replace clipboard") })
+        precondition(failedTransparent.copyRequested && !failedTransparent.copiedToClipboard && failedTransparent.formats == [.png])
+        precondition(board.changeCount == clipboardBeforeFailure && board.data(forType: .png) == transparent)
+        precondition(ScreenshotOutput.copyPNG(png, to: board))
         let existing = root.appendingPathComponent("capture-1.png")
         let former = try Data(contentsOf: existing)
         let repeated = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: root, stem: "capture-1",
@@ -151,7 +172,7 @@ struct ScreenshotOutputTests {
         for (folder, stem, formats) in invalid {
             do {
                 _ = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: folder, stem: stem,
-                    formats: formats, openFolderAfterCapture: true, copyToClipboardAfterCapture: true,
+                    formats: formats, openFolderAfterCapture: true, clipboardChoice: .original,
                     encodeJPG: { jpg }, encodeTransparent: { throw ScreenshotImageError.noForeground },
                     copy: { _ in preconditionFailure("Failed save must not copy") })
                 preconditionFailure("Expected save failure")
@@ -160,7 +181,7 @@ struct ScreenshotOutputTests {
         precondition(board.changeCount == before && board.data(forType: .png) == png)
         precondition((try? Data(contentsOf: root.appendingPathComponent("capture-1.png"))) == png)
         let copyFailed = try await ScreenshotOutput.saveOutputs(originalPNG: png, in: root, stem: "copy-failed",
-            formats: [.jpg], openFolderAfterCapture: true, copyToClipboardAfterCapture: true,
+            formats: [.jpg], openFolderAfterCapture: true, clipboardChoice: .original,
             encodeJPG: { jpg }, encodeTransparent: { transparent }, copy: { _ in false })
         precondition(copyFailed.copyRequested && !copyFailed.copiedToClipboard && copyFailed.formats == [.jpg])
         precondition(copyFailed.openDestinationIfRequested { $0 == root } == true)

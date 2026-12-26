@@ -172,7 +172,7 @@ struct IllustratedGuidePanel: View {
                 GuideTile(icon: "record.circle", title: "Screen recording", detail: "Region, display or window → video, audio and transcript. Pulsing red dot and elapsed time confirm active recording.", tint: .red)
                 GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown transcript.", tint: .blue)
                 GuideTile(icon: "waveform", title: "System audio", detail: "Supported playback → audio, optional speech transcript.", tint: .orange)
-                GuideTile(icon: "camera", title: "Screen Shot", detail: "Full screen or region → PNG, JPG and/or transparent PNG (Graphics or Photos); optional original clipboard copy.", tint: .pink)
+                GuideTile(icon: "camera", title: "Screen Shot", detail: "Full screen or region → PNG, JPG and/or transparent PNG (Graphics or Photos); optional original or transparent PNG clipboard copy.", tint: .pink)
                 GuideTile(icon: "books.vertical", title: "Creator Library", detail: "Batch Mode → YouTube/TikTok libraries or local folder transcription.", tint: .green)
             }
             GuideArrow()
@@ -306,7 +306,7 @@ struct IllustratedGuidePanel: View {
             GuideArrow()
             LazyVGrid(columns: tiles, spacing: 8) {
                 GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Collect stable visual changes, interval frames, or both. Number and timestamp the snapshots.", tint: .purple)
-                GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "Reuse available text/cues and optionally run local Whisper for timed speech.", tint: .blue)
+                GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "Reuse available text/cues. Manual timestamp generation may run Whisper again when only plain text exists.", tint: .blue)
             }
             GuideArrow()
             HStack(alignment: .top, spacing: 8) {

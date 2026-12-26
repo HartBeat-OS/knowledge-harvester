@@ -1,9 +1,9 @@
 import SwiftUI
 import AppKit
 
-// HartBeat OS Knowledge Harvester v1.8.4 RC6
+// HartBeat OS Knowledge Harvester v1.8.4 RC9
 // Version visible in application window for reproducible testing.
-private let hartBeatVideoVersion = InstalledRelease().label + (InstalledRelease().candidate.isEmpty ? "" : " (" + InstalledRelease().candidate + ")")
+private let hartBeatVideoVersion = InstalledRelease().headerLabel
 
 
 typealias VideoReadyHandler = @MainActor @Sendable (URL, String, ProcessingSession) -> Void
@@ -446,7 +446,11 @@ final class VideoModel: ObservableObject {
                     let savedLabels = saved.formats.map(\.label).joined(separator: " + ")
                     status = "Screen shot saved in \(LibraryDestination.screenShotsName) (\(savedLabels))."
                     if saved.copyRequested {
-                        status += saved.copiedToClipboard ? " Original copied to clipboard. Press ⌘V to paste." : " Clipboard copy failed."
+                        if saved.copiedToClipboard {
+                            status += " " + saved.clipboardChoice.label + " copied to clipboard. Press ⌘V to paste."
+                        } else if saved.clipboardChoice == .transparent && !saved.formats.contains(.transparent) {
+                            status += " Transparent PNG unavailable; clipboard unchanged."
+                        } else { status += " Clipboard copy failed." }
                     } else {
                         status += " Clipboard unchanged."
                     }
@@ -1507,7 +1511,7 @@ final class CompactPresentation: ObservableObject {
         let choice = KnowledgeAction.restored()
         selected = choice
         setupExpanded = choice.showsDirectDownloadSetup
-        visualExpanded = choice == .localVisual
+        visualExpanded = choice.showsVisualExtraction(automatic: KnowledgeAction.automaticVisualEnabled())
     }
 
     // Selection is deliberately separate from execution.
@@ -1515,7 +1519,7 @@ final class CompactPresentation: ObservableObject {
         selected = action
         action.remember()
         setupExpanded = action.showsDirectDownloadSetup
-        visualExpanded = action == .localVisual
+        visualExpanded = action.showsVisualExtraction(automatic: KnowledgeAction.automaticVisualEnabled())
         menuExpanded = false
     }
 }
@@ -1538,7 +1542,7 @@ struct ContentView: View {
     @StateObject private var visualKnowledge = VisualKnowledgeModel()
     @AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false
     private var showsVisualExtraction: Bool {
-        presentation.batchMode ? creatorLibrary.format == .video && creatorLibrary.platform.supported : activeAction.showsVisualExtraction
+        presentation.batchMode ? creatorLibrary.format == .video && creatorLibrary.platform.supported : activeAction.showsVisualExtraction(automatic: autoVisual)
     }
     private func automaticHandler() -> VideoReadyHandler? {
         guard autoVisual else { return nil }
@@ -1706,7 +1710,7 @@ struct ContentView: View {
                 .help("Visit the Knowledge Harvester public GitHub repository")
                 .accessibilityLabel("HartBeat OS Knowledge Harvester")
                 .accessibilityHint("Opens the public GitHub repository in your browser.")
-                Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary)
+                Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Toggle("Batch Mode", isOn: $presentation.batchMode).toggleStyle(.checkbox)
                         .fixedSize(horizontal: true, vertical: false)
@@ -1719,8 +1723,14 @@ struct ContentView: View {
     }
 
     private var automaticVisualToggle: some View {
-        Toggle("Automatically Run Step 3 after video is harvested", isOn: $autoVisual)
-            .help("Harvest frames using saved Step 3 settings after a successful download or recording.")
+        Toggle(activeAction == .video ? "Automatically Run Step 3 after local video is processed" :
+               "Automatically Run Step 3 after video is harvested", isOn: Binding(
+                get: { autoVisual },
+                set: { enabled in
+                    autoVisual = enabled
+                    presentation.visualExpanded = enabled
+                }))
+            .help("Show Step 3 settings and harvest frames after a successful download or recording.")
             .padding(.top, 5)
             .disabled(appBusy)
     }
@@ -1802,12 +1812,14 @@ struct ContentView: View {
 
     private var actions: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(activeAction.selectedActionCaption).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: true, vertical: false)
+            if let caption = activeAction.selectedActionCaption {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             HStack(spacing: 6) {
                 Button { executeSelected() } label: {
@@ -1930,7 +1942,7 @@ struct ContentView: View {
                 actions
             }
             if showsVisualExtraction || visualKnowledge.busy {
-                VisualKnowledgeView(model: visualKnowledge, destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
+                VisualKnowledgeView(model: visualKnowledge, destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, allowsManualSelection: presentation.batchMode || activeAction == .localVisual, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
             }
             if !presentation.batchMode { HStack(alignment: .top, spacing: 6) {
                 if model.busy && model.processing == nil { ProgressView().controlSize(.small) }

@@ -1,3 +1,13 @@
+# v1.8.4 RC9 — development candidate (build 10883)
+
+- Make Step 3 opt-in for URL Video and Screen Capture; direct Local Video skips the numbered Step 2 instruction but retains action navigation. Distinct recording checkbox label. Automatic acquisition uses the saved video, not a stale manually selected file. Batch Mode retains its existing controls.
+- Group video count and filenames at the top of Step 3; clarify why manual timestamp generation may run Whisper again.
+- Remove estimated human time saved from the shared live progress view; retain elapsed, duration, measured progress and reliable stage estimates.
+- Display the installed bundle version/candidate/build in the main header.
+- Add mutually exclusive original/transparent PNG clipboard choices; preserve existing preference, originals and failure reporting. No transparent fallback; explain segmentation limitations and first-use permissions.
+- Microphone source inspection confirms explicit access is gated by enabled recording narration. The OS prompt reported during media selection remains a GUI investigation; do not require a microphone for local file transcription.
+- Development candidate only. Stable release and RC8 source remain unchanged.
+
 # v1.8.4 RC8 — development candidate (build 10882)
 
 - Fix the RC7 small-display clipping regression by replacing the nested model-manager sheet with a movable, resizable native window.

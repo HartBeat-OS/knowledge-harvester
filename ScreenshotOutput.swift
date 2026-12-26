@@ -1,11 +1,12 @@
 import AppKit
 import Foundation
 
-/// Save selected derivatives of one capture, optionally copying its original lossless PNG.
+/// Save selected derivatives of one capture, optionally copying one explicitly selected PNG.
 @MainActor
 enum ScreenshotOutput {
     private static let openFolderPreferenceKey = "hartbeatScreenshotOpenDestinationFolder"
     private static let copyPreferenceKey = "hartbeatScreenshotAutomaticallyCopyToClipboard"
+    private static let clipboardChoiceKey = "hartbeatScreenshotClipboardChoice"
     private static let formatPreferenceKey = "hartbeatScreenshotFormats"
 
     enum Format: String, CaseIterable, Hashable {
@@ -44,19 +45,32 @@ enum ScreenshotOutput {
         defaults.set(enabled, forKey: openFolderPreferenceKey)
     }
 
-    static func shouldCopyToClipboard(from defaults: UserDefaults = .standard) -> Bool {
-        defaults.bool(forKey: copyPreferenceKey)
+    enum ClipboardChoice: String {
+        case none, original, transparent
+        var requested: Bool { self != .none }
+        var label: String { self == .transparent ? "Transparent PNG" : "Original" }
+        func available(with formats: Set<Format>) -> Self {
+            self == .transparent && !formats.contains(.transparent) ? .none : self
+        }
     }
 
-    static func rememberCopyToClipboard(_ enabled: Bool, in defaults: UserDefaults = .standard) {
-        defaults.set(enabled, forKey: copyPreferenceKey)
+    static func restoredClipboardChoice(from defaults: UserDefaults = .standard) -> ClipboardChoice {
+        let stored = defaults.string(forKey: clipboardChoiceKey).flatMap(ClipboardChoice.init(rawValue:))
+        let choice = stored ?? (defaults.bool(forKey: copyPreferenceKey) ? .original : .none)
+        return choice.available(with: restoredFormats(from: defaults))
+    }
+    static func rememberClipboardChoice(_ choice: ClipboardChoice, in defaults: UserDefaults = .standard) {
+        defaults.set(choice.rawValue, forKey: clipboardChoiceKey)
+        // Maintain the previous original-copy preference for safe downgrade.
+        defaults.set(choice == .original, forKey: copyPreferenceKey)
     }
 
     struct Result {
         let urls: [URL]
         let formats: [Format]
         let failures: [String]
-        let copyRequested: Bool
+        let clipboardChoice: ClipboardChoice
+        var copyRequested: Bool { clipboardChoice.requested }
         let copiedToClipboard: Bool
         let openFolderAfterCapture: Bool
 
@@ -69,7 +83,7 @@ enum ScreenshotOutput {
 
     static func saveOutputs(originalPNG: Data, in folder: URL, stem: String,
                             formats: Set<Format>, openFolderAfterCapture: Bool = false,
-                            copyToClipboardAfterCapture: Bool = false,
+                            clipboardChoice: ClipboardChoice = .none,
                             encodeJPG: () throws -> Data, encodeTransparent: () async throws -> Data,
                             copy: (Data) -> Bool) async throws -> Result {
         guard !formats.isEmpty else { throw ScreenshotImageError.noFormat }
@@ -110,9 +124,19 @@ enum ScreenshotOutput {
         }
         // No saved output means no clipboard change or Finder opening.
         guard !urls.isEmpty else { throw ScreenshotImageError.allOutputsFailed(failures) }
+        let copied: Bool
+        switch clipboardChoice {
+        case .none: copied = false
+        case .original: copied = copy(originalPNG)
+        case .transparent:
+            // Copy only the exact transparent derivative that was successfully saved.
+            if savedFormats.contains(.transparent), let data = encoded.first(where: { $0.0 == .transparent })?.1 {
+                copied = copy(data)
+            } else { copied = false }
+        }
         return Result(urls: urls, formats: savedFormats, failures: failures,
-                      copyRequested: copyToClipboardAfterCapture,
-                      copiedToClipboard: copyToClipboardAfterCapture && copy(originalPNG),
+                      clipboardChoice: clipboardChoice,
+                      copiedToClipboard: copied,
                       openFolderAfterCapture: openFolderAfterCapture)
     }
 

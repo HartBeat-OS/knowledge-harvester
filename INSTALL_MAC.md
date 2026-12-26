@@ -1,6 +1,6 @@
 # HartBeat OS Knowledge Harvester — macOS setup and installation
 
-Version-matched setup for v1.8.4 RC8 (build 10882), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
+Version-matched setup for v1.8.4 RC9 (build 10883), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
 
 ## Requirements
 
@@ -31,10 +31,10 @@ Omit packages that you have not installed or do not use. Platform changes can br
 ## Build and install from the source release
 
 1. Install the prerequisites above if needed. Quit any previous version of the app with Command-Q.
-2. Open Terminal and create a fresh checkout from the development branch 1.8.4-RC8:
+2. Open Terminal and create a fresh checkout from the development branch 1.8.4-RC9:
 
 ```bash
-BASE="$HOME/Developer/HartBeatOS/HartBeatOS-KnowledgeHarvester-v1.8.4-RC8"
+BASE="$HOME/Developer/HartBeatOS/HartBeatOS-KnowledgeHarvester-v1.8.4-RC9"
 RELEASE_DIR="$BASE"
 n=2
 while [ -e "$RELEASE_DIR" ] || [ -L "$RELEASE_DIR" ]; do
@@ -42,12 +42,12 @@ while [ -e "$RELEASE_DIR" ] || [ -L "$RELEASE_DIR" ]; do
     n=$((n+1))
 done
 mkdir -p "$HOME/Developer/HartBeatOS" && mkdir "$RELEASE_DIR" && \
-git clone --branch 1.8.4-RC8 --single-branch \
+git clone --branch 1.8.4-RC9 --single-branch \
   https://github.com/HartBeat-OS/knowledge-harvester.git "$RELEASE_DIR" && \
 cd "$RELEASE_DIR" && git rev-parse HEAD
 ```
 
-3. Stay in the newly cloned folder (if you open a new Terminal, return to that folder with cd). A “not a git repository” error means you are in the wrong directory. Verify the displayed commit against the [RC8 candidate branch](https://github.com/HartBeat-OS/knowledge-harvester/tree/1.8.4-RC8) and your supplied test-build commit. Review the scripts, then run:
+3. Stay in the newly cloned folder (if you open a new Terminal, return to that folder with cd). A “not a git repository” error means you are in the wrong directory. Verify the displayed commit against the [RC9 candidate branch](https://github.com/HartBeat-OS/knowledge-harvester/tree/1.8.4-RC9) and your supplied test-build commit. Review the scripts, then run:
 
 ```bash
 bash build-mac.sh && bash install-mac.sh --install
@@ -67,13 +67,17 @@ APP="/Applications/HartBeat OS Knowledge Harvester.app"
 open "$APP"
 ```
 
-Expected: version 1.8.4, build 10882, with release-candidate marker RC8, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
+Expected: version 1.8.4, build 10883, with release-candidate marker RC8, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
 
 ## macOS recording permissions
 
-Allow only the requested recording mode for the installed application. Under System Settings > Privacy & Security, approve Screen & System Audio Recording for screen/screenshot capture, or System Audio Recording Only if requested for audio. Approve Microphone only when you explicitly enable it for a screen recording. Follow any Quit & Reopen prompt. Exact labels can vary by macOS version.
+Allow only the requested recording mode for the installed application. Under System Settings > Privacy & Security, approve Screen & System Audio Recording for screen/screenshot capture, or System Audio Recording Only if requested for audio. Approve Microphone only when you explicitly enable it for a screen recording. When prompted, open System Settings, enable Screen & System Audio Recording for Knowledge Harvester, and choose Quit & Reopen if offered. Retry your requested capture after reopening. macOS may present an additional direct screen/audio access consent dialog; approve only if you intend to capture. Exact labels can vary by macOS version. Transcribing an existing file does not require microphone permission; deny an unexpected microphone request and report if transcription is prevented.
 
 Ad-hoc signed local builds can change code identity on upgrade. The local source installer conditionally resets only this application's ScreenCapture grant when its verified ad-hoc code identity changes; the user must approve access again. Never reset all apps' privacy approvals or disable macOS protections. This is a local-source installation workaround, not a substitute for stable Developer ID signing and notarization for general distribution. If a permission failure persists, stop, collect the error and troubleshoot the installed version rather than repeatedly toggling approvals.
+
+## Screen Shot background removal and clipboard
+
+Choose Logos, Graphics & Illustrations for flat graphics with a relatively uniform background, or Photos, People & Objects for natural images. An unsuitable mode or image may yield no -BG-Transparent.png or imperfect edges; try the appropriate mode or tighter region and retain an original PNG/JPG. Dedicated image editors can refine the mask; consider privacy before uploading to online services. Optionally copy either the original or the successfully saved transparent PNG to the clipboard (never both); the transparent option is disabled without background removal. Failed transparent generation leaves the clipboard unchanged.
 
 ## Whisper local transcription
 

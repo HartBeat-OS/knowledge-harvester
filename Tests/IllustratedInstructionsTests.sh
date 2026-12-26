@@ -21,5 +21,5 @@ grep -Fq 'folder("AI Knowledge Package"' IllustratedInstructions.swift
 grep -Fq 'No MP3, MP4, raw JSON or SRT in the ZIP' IllustratedInstructions.swift
 grep -Fq 'AI-Knowledge-Feed-Package.zip' IllustratedInstructions.swift
 grep -Fq '"$ROOT/IllustratedInstructions.swift"' build-mac.sh
-grep -Fq 'optional original clipboard copy' IllustratedInstructions.swift
+grep -Fq 'optional original or transparent PNG clipboard copy' IllustratedInstructions.swift
 echo 'Illustrated Instructions checks passed (five ordered illustrations, jump targets, configured path, expandable examples, single/batch/visual paths, ZIP exclusions).'
