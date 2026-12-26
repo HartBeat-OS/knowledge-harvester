@@ -165,13 +165,16 @@ download_setup=$(awk '/private var downloadSetup: some View/{f=1} /private var d
 if grep -Fq 'automaticVisualToggle' <<< "$download_setup"; then
     echo "Automatic Step 3 checkbox remains in URL input form." >&2; exit 1
 fi
-grep -Fq 'if !appBusy {' <<< "$download_setup"
-grep -Fq 'Text(validDownloadURL' <<< "$download_setup"
-grep -Fq 'Paste the video source URL (https://...), then click the button below to harvest it.' <<< "$download_setup"
-grep -Fq 'Click the URL Video + Audio + Transcript button below to begin harvesting.' <<< "$download_setup"
-test "$(grep -Fc 'Paste the video source URL (https://...), then click the button below to harvest it.' main.swift)" = 1
-if grep -Fq 'Paste a complete HTTPS video URL to enable downloading.' main.swift; then
-    echo "Obsolete URL guidance remains." >&2; exit 1
+if grep -Fq 'Paste the video URL in Step 2, then click on the button below.' <<< "$download_setup"; then
+    echo "Duplicate harvesting instruction in URL form." >&2; exit 1
+fi
+grep -Fq 'Paste the video URL in Step 2, then click on the button below.' <<< "$url_action"
+test "$(grep -Fc 'Paste the video URL in Step 2, then click on the button below.' main.swift)" = 1
+instruction_line=$(grep -nF 'Paste the video URL in Step 2, then click on the button below.' <<< "$url_action" | cut -d: -f1)
+action_line=$(grep -nF 'actionControls' <<< "$url_action" | cut -d: -f1)
+test "$instruction_line" -lt "$action_line"
+if grep -Fq -e 'Paste a complete HTTPS video URL to enable downloading.' -e 'Paste the video source URL (https://...), then click the button below to harvest it.' -e 'Click the URL Video + Audio + Transcript button below to begin harvesting.' main.swift; then
+    echo "Obsolete or redundant URL guidance remains." >&2; exit 1
 fi
 grep -Fq 'Menu {' <<< "$download_setup"
 grep -Fq 'Picker("Direct-download source", selection: $model.platform)' <<< "$download_setup"

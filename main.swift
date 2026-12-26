@@ -1755,13 +1755,6 @@ struct ContentView: View {
                     }
                 }
             }.padding(.top, 6)
-            if !appBusy {
-                Text(validDownloadURL
-                     ? "Click the URL Video + Audio + Transcript button below to begin harvesting."
-                     : "Paste the video source URL (https://...), then click the button below to harvest it.")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         } label: {
             HStack {
                 Label("Direct download setup", systemImage: "arrow.down.circle").font(.headline)
@@ -1886,6 +1879,11 @@ struct ContentView: View {
             .background(Color.green.opacity(0.21))
             .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 6) {
+                if !appBusy {
+                    Text("Paste the video URL in Step 2, then click on the button below.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 actionControls
                 automaticVisualToggle
             }
