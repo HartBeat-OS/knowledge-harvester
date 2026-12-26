@@ -78,7 +78,7 @@ grep -Fq 'if mode == .video, let visualOptions, let visualDestination' CreatorLi
 grep -Fq 'Video retained; Step 3 failed:' CreatorLibraryView.swift
 grep -Fq '@AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false' main.swift
 grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
-grep -Fq 'Automatically Run Step 3 after local video is processed' main.swift
+grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -Fq '1 video selected' VisualKnowledgeView.swift
 grep -Fq 'model.inputs.map(\.lastPathComponent)' VisualKnowledgeView.swift
 grep -Fq 'Toggle("Automatically Run Step 3 after each video is harvested", isOn: $autoVisual)' CreatorLibraryView.swift

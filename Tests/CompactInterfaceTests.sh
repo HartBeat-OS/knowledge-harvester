@@ -23,7 +23,7 @@ if grep -Fq 'Video URL (optional for Screen Capture)' main.swift || grep -Fq 'Lo
     echo 'Obsolete shared setup remains.' >&2; exit 1
 fi
 grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
-grep -Fq 'Automatically Run Step 3 after local video is processed' main.swift
+grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
 grep -Fq 'if self == .localVisual { return nil }' CompactActionPolicy.swift
