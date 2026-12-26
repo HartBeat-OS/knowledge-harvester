@@ -1962,6 +1962,38 @@ struct ContentView: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.blue.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
     }
 
+    private var systemAudioSetup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text("2").font(.headline.monospacedDigit())
+                    .frame(minWidth: 14, alignment: .center)
+                Label("System audio capture setup", systemImage: "waveform").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.orange.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                if !appBusy && !model.isCapturingSystemAudio {
+                    Text("Click the button below to start audio capturing.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actionControls
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.orange.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
     private var actions: some View {
         VStack(alignment: .leading, spacing: 6) {
             if activeAction.showsScreenCaptureSetup {
@@ -1970,6 +2002,8 @@ struct ContentView: View {
                 urlVideoActionPanel
             } else if activeAction.showsLocalMediaSetup {
                 localMediaSetup
+            } else if activeAction.showsSystemAudioSetup {
+                systemAudioSetup
             } else {
                 actionControls
             }

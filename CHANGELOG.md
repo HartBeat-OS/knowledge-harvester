@@ -1,5 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10892)
+# v1.8.4 RC9 — development candidate (build 10893)
 
+- RC9 build 10893: group Podcast/Radio/System Audio Capture + Transcript in a fixed orange numbered Step 2 System audio capture setup panel with “Click the button below to start audio capturing.” above the action while idle, Change and How It Works inside. Hide instruction during recording or busy; Stop stays visible. No duplicate caption or automatic Step 3 option.
 - RC9 build 10892: group Local Media — Generate Transcript Only in a fixed numbered blue Step 2 Local media setup panel with “Click on the button below to start.” above the action when idle, Change and How It Works inside, no duplicate caption or automatic Step 3 option. No processing or permission changes.
 - RC9 build 10891: add “Click the button below to start screen capturing.” immediately above the red action button when idle. Hide during recording or busy; retain Stop and existing global removal of generic idle download status.
 - RC9 build 10890: retain only the original brief instruction immediately above the URL Video action in its green panel; remove both redundant idle messages and the conditional URL-form helper. No change to URL validation, processing, or opt-in Step 3.

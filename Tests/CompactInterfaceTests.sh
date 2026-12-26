@@ -30,9 +30,24 @@ grep -Fq 'strokeBorder(Color.red.opacity(0.65), lineWidth: 1)' <<< "$screen_setu
 # The capture controls (including Stop) must not disappear or be disabled by a parent panel.
 ! grep -Eq 'PanelDisclosure|\.disabled\(appBusy\)|isExpanded|menuExpanded' <<< "$screen_setup"
 test "$(grep -Fc 'automaticVisualToggle' main.swift)" = 3
+grep -Fq 'var showsSystemAudioSetup: Bool { self == .audio }' CompactActionPolicy.swift
+grep -A2 -F 'else if activeAction.showsSystemAudioSetup {' main.swift | grep -Fq 'systemAudioSetup'
+audio_setup=$(awk '/private var systemAudioSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$audio_setup"
+grep -Fq 'Label("System audio capture setup", systemImage: "waveform")' <<< "$audio_setup"
+grep -Fq 'strokeBorder(Color.orange.opacity(0.65), lineWidth: 1)' <<< "$audio_setup"
+grep -A1 -F 'if !appBusy && !model.isCapturingSystemAudio {' <<< "$audio_setup" | grep -Fq 'Text("Click the button below to start audio capturing.")'
+grep -Fq 'actionControls' <<< "$audio_setup"
+test "$(grep -Fc 'Click the button below to start audio capturing.' main.swift)" = 1
+audio_instruction_line=$(grep -nF 'Click the button below to start audio capturing.' <<< "$audio_setup" | cut -d: -f1)
+audio_action_line=$(grep -nF 'actionControls' <<< "$audio_setup" | cut -d: -f1)
+test "$audio_instruction_line" -lt "$audio_action_line"
+if grep -Eq 'automaticVisualToggle|PanelDisclosure|\.disabled\(appBusy\)' <<< "$audio_setup"; then
+    echo "System audio panel wrongly includes video automation or a disabled/collapsible parent." >&2; exit 1
+fi
 grep -Fq 'var showsLocalMediaSetup: Bool { self == .local }' CompactActionPolicy.swift
 grep -A2 -F 'else if activeAction.showsLocalMediaSetup {' main.swift | grep -Fq 'localMediaSetup'
-local_setup=$(awk '/private var localMediaSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+local_setup=$(awk '/private var localMediaSetup: some View/{f=1} /private var systemAudioSetup: some View/{f=0} f' main.swift)
 grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$local_setup"
 grep -Fq 'Label("Local media setup", systemImage: "doc.text")' <<< "$local_setup"
 grep -Fq 'strokeBorder(Color.blue.opacity(0.65), lineWidth: 1)' <<< "$local_setup"
@@ -70,7 +85,7 @@ grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
 grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
-grep -Fq 'if self == .localVisual || supportsAutomaticVisualExtraction || showsLocalMediaSetup { return nil }' CompactActionPolicy.swift
+grep -Fq 'if self == .localVisual || supportsAutomaticVisualExtraction || showsLocalMediaSetup || showsSystemAudioSetup { return nil }' CompactActionPolicy.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift
 grep -Fq 'func beginScreenCapture(sourceURL: String = "", onVideoReady: VideoReadyHandler? = nil)' main.swift
 grep -Fq 'let suppliedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)' main.swift
