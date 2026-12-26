@@ -6,10 +6,7 @@ enum KnowledgeAction: String, CaseIterable, Identifiable {
     var showsScreenCaptureSetup: Bool { self == .video }
     var showsLocalMediaSetup: Bool { self == .local }
     var showsSystemAudioSetup: Bool { self == .audio }
-    var selectedActionCaption: String? {
-        if self == .localVisual || supportsAutomaticVisualExtraction || showsLocalMediaSetup || showsSystemAudioSetup { return nil }
-        return "2 > Click/tap on the button below"
-    }
+    var showsScreenShotSetup: Bool { self == .screenshot }
     func showsVisualExtraction(automatic: Bool) -> Bool {
         self == .localVisual || (supportsAutomaticVisualExtraction && automatic)
     }

@@ -30,9 +30,24 @@ grep -Fq 'strokeBorder(Color.red.opacity(0.65), lineWidth: 1)' <<< "$screen_setu
 # The capture controls (including Stop) must not disappear or be disabled by a parent panel.
 ! grep -Eq 'PanelDisclosure|\.disabled\(appBusy\)|isExpanded|menuExpanded' <<< "$screen_setup"
 test "$(grep -Fc 'automaticVisualToggle' main.swift)" = 3
+grep -Fq 'var showsScreenShotSetup: Bool { self == .screenshot }' CompactActionPolicy.swift
+grep -A2 -F 'else if activeAction.showsScreenShotSetup {' main.swift | grep -Fq 'screenShotSetup'
+shot_setup=$(awk '/private var screenShotSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$shot_setup"
+grep -Fq 'Label("Screen shot setup", systemImage: "camera")' <<< "$shot_setup"
+grep -Fq 'strokeBorder(Color.pink.opacity(0.65), lineWidth: 1)' <<< "$shot_setup"
+grep -A1 -F 'if !appBusy {' <<< "$shot_setup" | grep -Fq 'Text("Click the button below to take a screenshot.")'
+grep -Fq 'actionControls' <<< "$shot_setup"
+test "$(grep -Fc 'Click the button below to take a screenshot.' main.swift)" = 1
+shot_instruction_line=$(grep -nF 'Click the button below to take a screenshot.' <<< "$shot_setup" | cut -d: -f1)
+shot_action_line=$(grep -nF 'actionControls' <<< "$shot_setup" | cut -d: -f1)
+test "$shot_instruction_line" -lt "$shot_action_line"
+if grep -Eq 'automaticVisualToggle|PanelDisclosure|\.disabled\(appBusy\)' <<< "$shot_setup"; then
+    echo "Screen Shot panel wrongly includes video automation or a disabled/collapsible parent." >&2; exit 1
+fi
 grep -Fq 'var showsSystemAudioSetup: Bool { self == .audio }' CompactActionPolicy.swift
 grep -A2 -F 'else if activeAction.showsSystemAudioSetup {' main.swift | grep -Fq 'systemAudioSetup'
-audio_setup=$(awk '/private var systemAudioSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+audio_setup=$(awk '/private var systemAudioSetup: some View/{f=1} /private var screenShotSetup: some View/{f=0} f' main.swift)
 grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$audio_setup"
 grep -Fq 'Label("System audio capture setup", systemImage: "waveform")' <<< "$audio_setup"
 grep -Fq 'strokeBorder(Color.orange.opacity(0.65), lineWidth: 1)' <<< "$audio_setup"
@@ -75,8 +90,9 @@ fi
 grep -Fq 'if !presentation.batchMode && (!model.status.isEmpty || (model.busy && model.processing == nil))' main.swift
 grep -Fq 'Text(model.status).font(.caption)' main.swift
 
-grep -Fq 'Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.primary)' main.swift
-grep -Fq 'return "2 > Click/tap on the button below"' CompactActionPolicy.swift
+if grep -Fq -e 'selectedActionCaption' -e '2 > Click/tap on the button below' main.swift CompactActionPolicy.swift; then
+    echo "Obsolete standalone Step 2 caption remains." >&2; exit 1
+fi
 grep -Fq 'Text("Video URL")' main.swift
 if grep -Fq 'Video URL (optional for Screen Capture)' main.swift || grep -Fq 'Local video setup' main.swift; then
     echo 'Obsolete shared setup remains.' >&2; exit 1
@@ -85,7 +101,6 @@ grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
 grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
-grep -Fq 'if self == .localVisual || supportsAutomaticVisualExtraction || showsLocalMediaSetup || showsSystemAudioSetup { return nil }' CompactActionPolicy.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift
 grep -Fq 'func beginScreenCapture(sourceURL: String = "", onVideoReady: VideoReadyHandler? = nil)' main.swift
 grep -Fq 'let suppliedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)' main.swift

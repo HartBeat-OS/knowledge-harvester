@@ -22,7 +22,7 @@ verify_candidate() {
     [[ "$(plist "$1" CFBundleDisplayName)" == "HartBeat OS Knowledge Harvester" ]] &&
     [[ "$(plist "$1" CFBundleName)" == "HartBeat OS Knowledge Harvester" ]] &&
     [[ "$(plist "$1" CFBundleShortVersionString)" == 1.8.4 ]] &&
-    [[ "$(plist "$1" CFBundleVersion)" == 10893 ]] &&
+    [[ "$(plist "$1" CFBundleVersion)" == 10894 ]] &&
     [[ "$(plist "$1" HartBeatReleaseCandidate)" == RC9 ]] || return 1
     for document in LICENSE.txt USER_GUIDE.md INSTALL_MAC.md ThirdPartyNotices.txt HartBeatOS-Header.png HartBeatOS-KnowledgeMultitool.png HartBeatOS-CrowdBuild-Invitation.jpg HartBeatOS-Genie.webp HartBeatOS-Maestro.webp HartBeatOS-Beats-Army.webp HartBeatOS-In-Action.webp; do
         [[ -s "$1/Contents/Resources/$document" ]] || return 1
@@ -75,7 +75,7 @@ for existing in "${paths[@]}"; do
                 esac;;
             1.8.4)
                 case "$(plist "$existing" CFBundleVersion):$(plist "$existing" HartBeatReleaseCandidate 2>/dev/null || true)" in
-                    10875:RC1|10876:RC2|10877:RC3|10878:RC4|10879:RC5|10880:RC6|10881:RC7|10882:RC8|10883:RC9|10884:RC9|10885:RC9|10886:RC9|10887:RC9|10888:RC9|10889:RC9|10890:RC9|10891:RC9|10892:RC9|10893:RC9) ;;
+                    10875:RC1|10876:RC2|10877:RC3|10878:RC4|10879:RC5|10880:RC6|10881:RC7|10882:RC8|10883:RC9|10884:RC9|10885:RC9|10886:RC9|10887:RC9|10888:RC9|10889:RC9|10890:RC9|10891:RC9|10892:RC9|10893:RC9|10894:RC9) ;;
                     *) die "Unexpected installed candidate: $existing";;
                 esac;;
             *) die "Refusing to replace an unexpected version: $existing";;
@@ -134,7 +134,7 @@ verify_candidate "$DEST"
 trap - ERR
 rmdir "$STAGE"
 "$LSREGISTER" -u "$APP" || true
-echo "=== Installed v1.8.4 RC9 build 10893 ==="
+echo "=== Installed v1.8.4 RC9 build 10894 ==="
 echo "BACKUP_PATH=$BACKUP"
 if [[ "$RESET_SCREEN_PERMISSION" == 1 ]]; then
     installed_details=$(/usr/bin/codesign -d --verbose=4 "$DEST" 2>&1) || installed_details=""

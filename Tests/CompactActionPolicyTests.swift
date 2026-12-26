@@ -16,7 +16,9 @@ struct CompactActionPolicyTests {
             precondition(action.showsScreenCaptureSetup == (action == .video))
             precondition(action.showsLocalMediaSetup == (action == .local))
             precondition(action.showsSystemAudioSetup == (action == .audio))
-            precondition(action.selectedActionCaption == ((action == .localVisual || action.supportsAutomaticVisualExtraction || action.showsLocalMediaSetup || action.showsSystemAudioSetup) ? nil : "2 > Click/tap on the button below"))
+            precondition(action.showsScreenShotSetup == (action == .screenshot))
+            let setups = [action.showsDirectDownloadSetup, action.showsScreenCaptureSetup, action.showsLocalMediaSetup, action.showsSystemAudioSetup, action.showsScreenShotSetup]
+            precondition(setups.filter { $0 }.count == (action == .localVisual ? 0 : 1))
             precondition((action.showsDirectDownloadSetup || action.showsScreenCaptureSetup) == action.supportsAutomaticVisualExtraction)
             precondition(action.showsVisualExtraction(automatic: true) == [.download, .video, .localVisual].contains(action))
             precondition(action.showsVisualExtraction(automatic: false) == (action == .localVisual))
