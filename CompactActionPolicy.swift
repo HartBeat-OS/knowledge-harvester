@@ -5,8 +5,8 @@ enum KnowledgeAction: String, CaseIterable, Identifiable {
     var showsDirectDownloadSetup: Bool { self == .download }
     var showsScreenCaptureSetup: Bool { self == .video }
     var selectedActionCaption: String? {
-        if self == .localVisual || showsScreenCaptureSetup { return nil }
-        return showsDirectDownloadSetup ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"
+        if self == .localVisual || supportsAutomaticVisualExtraction { return nil }
+        return "2 > Click/tap on the button below"
     }
     func showsVisualExtraction(automatic: Bool) -> Bool {
         self == .localVisual || (supportsAutomaticVisualExtraction && automatic)

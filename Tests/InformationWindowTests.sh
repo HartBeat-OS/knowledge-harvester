@@ -32,7 +32,7 @@ grep -A8 -F 'if let page = captureHelpPage {' main.swift | grep -Fq 'openInforma
 grep -Fq 'case .localVisual: return .visualHowItWorks' main.swift
 grep -Fq 'showHowItWorks: presentation.batchMode || activeAction != .localVisual' main.swift
 grep -A6 -F 'if showHowItWorks {' VisualKnowledgeView.swift | grep -Fq 'Button(action: onHowItWorks)'
-action_source=$(awk '/private var actionControls: some View/{f=1} /private var screenCaptureSetup: some View/{f=0} f' main.swift)
+action_source=$(awk '/private var actionControls: some View/{f=1} /private var urlVideoActionPanel: some View/{f=0} f' main.swift)
 grep -Fq 'if let page = captureHelpPage {' <<< "$action_source"
 grep -Fq 'Label("How It Works", systemImage: "info.circle")' <<< "$action_source"
 capture_help=$(awk '/enum CaptureHelpKind/{f=1} f' ProcessingProgressView.swift)

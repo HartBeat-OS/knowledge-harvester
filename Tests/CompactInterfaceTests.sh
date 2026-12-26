@@ -25,8 +25,23 @@ grep -Fq 'strokeBorder(Color.red.opacity(0.65), lineWidth: 1)' <<< "$screen_setu
 # The capture controls (including Stop) must not disappear or be disabled by a parent panel.
 ! grep -Eq 'PanelDisclosure|\.disabled\(appBusy\)|isExpanded|menuExpanded' <<< "$screen_setup"
 test "$(grep -Fc 'automaticVisualToggle' main.swift)" = 3
+url_action=$(awk '/private var urlVideoActionPanel: some View/{f=1} /private var screenCaptureSetup: some View/{f=0} f' main.swift)
+grep -Fq 'Label("URL video harvesting", systemImage: "arrow.down.circle")' <<< "$url_action"
+grep -Fq 'actionControls' <<< "$url_action"
+grep -Fq 'automaticVisualToggle' <<< "$url_action"
+grep -Fq 'strokeBorder(Color.green.opacity(0.65), lineWidth: 1)' <<< "$url_action"
+if grep -Eq 'Text\("2"\)|PanelDisclosure|\.disabled\(appBusy\)' <<< "$url_action"; then
+    echo "URL action panel duplicates Step 2 or unexpectedly collapses/disables." >&2; exit 1
+fi
+grep -A2 -F 'else if activeAction.showsDirectDownloadSetup {' main.swift | grep -Fq 'urlVideoActionPanel'
+if grep -Fq 'Ready to download' main.swift WhisperModelManager.swift; then
+    echo "Generic idle download status remains." >&2; exit 1
+fi
+grep -Fq 'if !presentation.batchMode && (!model.status.isEmpty || (model.busy && model.processing == nil))' main.swift
+grep -Fq 'Text(model.status).font(.caption)' main.swift
+
 grep -Fq 'Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.primary)' main.swift
-grep -Fq 'showsDirectDownloadSetup ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"' CompactActionPolicy.swift
+grep -Fq 'return "2 > Click/tap on the button below"' CompactActionPolicy.swift
 grep -Fq 'Text("Video URL")' main.swift
 if grep -Fq 'Video URL (optional for Screen Capture)' main.swift || grep -Fq 'Local video setup' main.swift; then
     echo 'Obsolete shared setup remains.' >&2; exit 1
@@ -35,7 +50,7 @@ grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
 grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
-grep -Fq 'if self == .localVisual || showsScreenCaptureSetup { return nil }' CompactActionPolicy.swift
+grep -Fq 'if self == .localVisual || supportsAutomaticVisualExtraction { return nil }' CompactActionPolicy.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift
 grep -Fq 'func beginScreenCapture(sourceURL: String = "", onVideoReady: VideoReadyHandler? = nil)' main.swift
 grep -Fq 'let suppliedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)' main.swift
@@ -147,6 +162,12 @@ grep -Fq '.animation(reduceMotion ? nil : .easeInOut(duration: 0.10), value: hot
 grep -A1 -F 'Button("Choose…") { model.chooseFolder() }' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
 grep -A1 -F 'Button(model.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Paste" : "Clear") { model.pasteOrClearURL() }' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
 download_setup=$(awk '/private var downloadSetup: some View/{f=1} /private var destination: some View/{f=0} f' main.swift)
+if grep -Fq 'automaticVisualToggle' <<< "$download_setup"; then
+    echo "Automatic Step 3 checkbox remains in URL input form." >&2; exit 1
+fi
+grep -Fq 'if !validDownloadURL && !appBusy {' <<< "$download_setup"
+grep -Fq 'Paste a complete HTTPS video URL to enable downloading.' <<< "$download_setup"
+test "$(grep -Fc 'Paste a complete HTTPS video URL to enable downloading.' main.swift)" = 1
 grep -Fq 'Menu {' <<< "$download_setup"
 grep -Fq 'Picker("Direct-download source", selection: $model.platform)' <<< "$download_setup"
 grep -Fq 'ForEach(platforms, id: \.self) { item in Text(platformName(item)).tag(item) }' <<< "$download_setup"

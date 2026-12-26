@@ -269,7 +269,7 @@ final class WhisperManagerState: ObservableObject {
         model.refreshWhisper()
         scan()
         message = "\(spec.name) verified and selected."
-        if model.status == "Install a Whisper model in Settings." { model.status = "Ready to download" }
+        if model.status == "Install a Whisper model in Settings." { model.status = "" }
     }
 
     func useOrInstall(model: VideoModel, onVerified: @escaping @MainActor () -> Void) {

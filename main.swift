@@ -28,7 +28,7 @@ final class VideoModel: ObservableObject {
     var folder: String { LibraryDestination.library(in: masterFolder).path }
     @Published var busy = false { didSet { if !busy { processing = nil } } }
     @Published private(set) var processing: ProcessingSession?
-    @Published var status = "Ready to download"
+    @Published var status = ""
     @Published var showCaptureFallback = false
     private var pendingCaptureFallbackURL: String?
     @Published var showWhisperSettings = false
@@ -182,7 +182,7 @@ final class VideoModel: ObservableObject {
     func pasteOrClearURL() {
         if !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             url = ""
-            status = "Ready to download"
+            status = ""
         } else if let value = NSPasteboard.general.string(forType: .string) {
             url = value.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -1755,12 +1755,16 @@ struct ContentView: View {
                     }
                 }
             }.padding(.top, 6)
-            automaticVisualToggle
+            if !validDownloadURL && !appBusy {
+                Text("Paste a complete HTTPS video URL to enable downloading.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } label: {
             HStack {
                 Label("Direct download setup", systemImage: "arrow.down.circle").font(.headline)
                 Spacer()
-                Text(platformName(model.platform) + (validDownloadURL ? " · URL ready" : " · URL")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(platformName(model.platform) + (validDownloadURL ? " · URL ready" : " · URL needed")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .disabled(appBusy)
@@ -1863,6 +1867,34 @@ struct ContentView: View {
         }
     }
 
+    // URL input stays in numbered Step 2; group the action and its option
+    // in a separate fixed matching panel, without a duplicate step number.
+    private var urlVideoActionPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Label("URL video harvesting", systemImage: "arrow.down.circle").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.green.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                actionControls
+                automaticVisualToggle
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.green.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
     // Unlike the download form, recording controls must stay visible (including Stop).
     // A fixed numbered panel uses the same tint, spacing and border as the other setup panels.
     private var screenCaptureSetup: some View {
@@ -1897,6 +1929,8 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 6) {
             if activeAction.showsScreenCaptureSetup {
                 screenCaptureSetup
+            } else if activeAction.showsDirectDownloadSetup {
+                urlVideoActionPanel
             } else {
                 actionControls
             }
@@ -1917,9 +1951,6 @@ struct ContentView: View {
                     }
                 }.padding(7)
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
-            }
-            if activeAction == .download && !validDownloadURL && !appBusy {
-                Text("Paste a complete HTTPS video URL to enable downloading.").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -1974,10 +2005,14 @@ struct ContentView: View {
             if showsVisualExtraction || visualKnowledge.busy {
                 VisualKnowledgeView(model: visualKnowledge, destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, allowsManualSelection: presentation.batchMode || activeAction == .localVisual, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
             }
-            if !presentation.batchMode { HStack(alignment: .top, spacing: 6) {
-                if model.busy && model.processing == nil { ProgressView().controlSize(.small) }
-                Text(model.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-            } }
+            if !presentation.batchMode && (!model.status.isEmpty || (model.busy && model.processing == nil)) {
+                HStack(alignment: .top, spacing: 6) {
+                    if model.busy && model.processing == nil { ProgressView().controlSize(.small) }
+                    if !model.status.isEmpty {
+                        Text(model.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+            }
             donation
             Divider()
             HStack {
