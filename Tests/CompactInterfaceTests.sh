@@ -16,7 +16,7 @@ grep -Fq 'setupExpanded = choice.showsDirectDownloadSetup' main.swift
 grep -Fq 'setupExpanded = action.showsDirectDownloadSetup' main.swift
 grep -A2 -F 'if activeAction.showsDirectDownloadSetup {' main.swift | grep -Fq 'downloadSetup'
 grep -A2 -F 'if activeAction.showsScreenCaptureSetup {' main.swift | grep -Fq 'screenCaptureSetup'
-screen_setup=$(awk '/private var screenCaptureSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+screen_setup=$(awk '/private var screenCaptureSetup: some View/{f=1} /private var localMediaSetup: some View/{f=0} f' main.swift)
 grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$screen_setup"
 grep -Fq 'Label("Screen capture setup", systemImage: "record.circle")' <<< "$screen_setup"
 grep -A1 -F 'if !appBusy && !model.isCapturing {' <<< "$screen_setup" | grep -Fq 'Text("Click the button below to start screen capturing.")'
@@ -30,6 +30,21 @@ grep -Fq 'strokeBorder(Color.red.opacity(0.65), lineWidth: 1)' <<< "$screen_setu
 # The capture controls (including Stop) must not disappear or be disabled by a parent panel.
 ! grep -Eq 'PanelDisclosure|\.disabled\(appBusy\)|isExpanded|menuExpanded' <<< "$screen_setup"
 test "$(grep -Fc 'automaticVisualToggle' main.swift)" = 3
+grep -Fq 'var showsLocalMediaSetup: Bool { self == .local }' CompactActionPolicy.swift
+grep -A2 -F 'else if activeAction.showsLocalMediaSetup {' main.swift | grep -Fq 'localMediaSetup'
+local_setup=$(awk '/private var localMediaSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$local_setup"
+grep -Fq 'Label("Local media setup", systemImage: "doc.text")' <<< "$local_setup"
+grep -Fq 'strokeBorder(Color.blue.opacity(0.65), lineWidth: 1)' <<< "$local_setup"
+grep -A1 -F 'if !appBusy {' <<< "$local_setup" | grep -Fq 'Text("Click on the button below to start.")'
+grep -Fq 'actionControls' <<< "$local_setup"
+test "$(grep -Fc 'Click on the button below to start.' main.swift)" = 1
+local_instruction_line=$(grep -nF 'Click on the button below to start.' <<< "$local_setup" | cut -d: -f1)
+local_action_line=$(grep -nF 'actionControls' <<< "$local_setup" | cut -d: -f1)
+test "$local_instruction_line" -lt "$local_action_line"
+if grep -Eq 'automaticVisualToggle|PanelDisclosure|\.disabled\(appBusy\)' <<< "$local_setup"; then
+    echo "Local Media panel wrongly includes video automation or a disabled/collapsible parent." >&2; exit 1
+fi
 url_action=$(awk '/private var urlVideoActionPanel: some View/{f=1} /private var screenCaptureSetup: some View/{f=0} f' main.swift)
 grep -Fq 'Label("URL video harvesting", systemImage: "arrow.down.circle")' <<< "$url_action"
 grep -Fq 'actionControls' <<< "$url_action"
@@ -55,7 +70,7 @@ grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
 grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
-grep -Fq 'if self == .localVisual || supportsAutomaticVisualExtraction { return nil }' CompactActionPolicy.swift
+grep -Fq 'if self == .localVisual || supportsAutomaticVisualExtraction || showsLocalMediaSetup { return nil }' CompactActionPolicy.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift
 grep -Fq 'func beginScreenCapture(sourceURL: String = "", onVideoReady: VideoReadyHandler? = nil)' main.swift
 grep -Fq 'let suppliedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)' main.swift

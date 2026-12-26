@@ -241,7 +241,7 @@ struct LocalTranscriptionHelpView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Turn existing audio and video into reusable knowledge.").font(.headline).foregroundStyle(accent)
                     Text("Choose a podcast, interview, meeting, lecture, voice memo or video already on your computer. No new download or screen recording is needed. Transcription is free and local, without sending media to an AI provider or consuming provider tokens.").font(.callout).fixedSize(horizontal: false, vertical: true)
-                    panel("Original audio or video file", icon: "folder", detail: "Select one readable local media file using Local Media — Generate Transcript Only. A video must contain a decodable audio track with speech. The original file remains unchanged.")
+                    panel("Original audio or video file", icon: "folder", detail: "In the blue Local media setup (Step 2) panel, click Local Media — Generate Transcript Only to start and select one readable local media file. A video must contain a decodable audio track with speech. The original file remains unchanged.")
                     arrow
                     panel("FFmpeg — prepare audio", icon: "waveform", detail: "FFmpeg reads the selected file directly and converts its audio to a temporary 16 kHz mono WAV file for Whisper. No screen capture or video playback is required.")
                     arrow
