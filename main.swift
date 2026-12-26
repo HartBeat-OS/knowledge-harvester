@@ -1716,8 +1716,7 @@ struct ContentView: View {
     }
 
     private var automaticVisualToggle: some View {
-        Toggle(activeAction == .video ? "Automatically Run Step 3 Harvesting Frames from Video" :
-               "Automatically Run Step 3 after video is harvested", isOn: Binding(
+        Toggle("Automatically Run Step 3 Harvesting Frames from Video", isOn: Binding(
                 get: { autoVisual },
                 set: { enabled in
                     autoVisual = enabled

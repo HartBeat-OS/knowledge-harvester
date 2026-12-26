@@ -42,7 +42,7 @@ done
 grep -A8 -F 'if activeAction == .download {' main.swift | grep -Fq 'openInformation(.urlVideoHowItWorks)'
 grep -A8 -F 'if activeAction == .download {' main.swift | grep -Fq '.disabled(appBusy)'
 url_help=$(awk '/struct URLVideoHelpView: View/{f=1} /enum CaptureHelpKind/{f=0} f' ProcessingProgressView.swift)
-for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'yt-dlp' 'FFprobe' 'English source captions' 'local Whisper' 'video.mp4' 'source-url.txt' 'Automatically Run Step 3 after video is harvested' 'Internet access is required' 'Do not bypass'; do
+for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'yt-dlp' 'FFprobe' 'English source captions' 'local Whisper' 'video.mp4' 'source-url.txt' 'Automatically Run Step 3 Harvesting Frames from Video' 'Internet access is required' 'Do not bypass'; do
     grep -Fq "$needle" <<< "$url_help"
 done
 grep -A8 -F 'if activeAction == .local {' main.swift | grep -Fq 'openInformation(.localTranscriptionHowItWorks)'

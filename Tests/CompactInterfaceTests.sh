@@ -97,8 +97,10 @@ grep -Fq 'Text("Video URL")' main.swift
 if grep -Fq 'Video URL (optional for Screen Capture)' main.swift || grep -Fq 'Local video setup' main.swift; then
     echo 'Obsolete shared setup remains.' >&2; exit 1
 fi
-grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
-grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
+test "$(grep -Fc 'Toggle("Automatically Run Step 3 Harvesting Frames from Video", isOn: Binding(' main.swift)" = 1
+if grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift; then
+    echo 'Obsolete single-mode checkbox wording remains.' >&2; exit 1
+fi
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift

@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10896)
+# v1.8.4 RC9 — development candidate (build 10897)
+
+- RC9 build 10897: unify URL Video and Screen Capture automatic frame harvesting checkbox wording as “Automatically Run Step 3 Harvesting Frames from Video”. Shared preference, conditional Step 3 and Batch Mode wording/behavior unchanged.
 
 - RC9 build 10896: founder-requested Pay it forward wording explains why the app is offered FREE rather than hypothetically sold for hundreds of dollars, with potential (not guaranteed) productivity value in the thousands, and the future 11% contribution allocation to Ehsan’s Unity & Peace Mission. No payments enabled; amounts remain informational, existing Ehsan.ART link and free access unchanged.
 
