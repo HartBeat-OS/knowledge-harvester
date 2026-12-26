@@ -2056,9 +2056,14 @@ struct ContentView: View {
     private var donation: some View {
         PanelDisclosure(tint: .orange, isExpanded: $presentation.donationExpanded) {
             VStack(spacing: 6) {
-                Text("If our HartBeat OS Knowledge Harvester makes your life better, help us make the world a little better.")
-                    .font(.caption).multilineTextAlignment(.center)
-                Text("Support Ehsan.ART’s Unity & Peace (UP World) Project.").font(.caption.bold())
+                Text("If our HartBeat OS Knowledge Harvester makes your life better, help us make the world and this app a little better.")
+                    .font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("We could have priced this app in the hundreds of dollars, with the potential to deliver thousands of dollars in productivity value. Instead, we chose to make it available to humanity for FREE — so those who need it can use it, and those who wish to give can support worthy causes.")
+                    .font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("When contributions are enabled, 11% of each contribution to this app will directly support Ehsan’s Unity & Peace Mission.")
+                    .font(.caption.bold()).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("Support this app and Ehsan.ART’s Unity & Peace (UP World) Project.")
+                    .font(.caption.bold()).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     ForEach(["$1", "$5", "$20", "Other"], id: \.self) { amount in
                         Text(amount).font(.caption.bold()).frame(maxWidth: .infinity)

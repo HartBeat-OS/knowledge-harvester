@@ -99,7 +99,7 @@ Use only material you are authorized to access, download, record and transcribe.
 - URL download unavailable: confirm authorization, supported source and correct URL; update the relevant tools if needed. Use screen capture only where recording is permitted.
 - If recording is in progress, stop it before quitting; wait for processing to finish.
 
-See the installation guide and About > Credits & Licenses for setup, software acknowledgments and license information. Open About to see the installed version/build and the latest verified stable public release. An update link opens the official GitHub release page; no automatic install is performed. If the repository or network is unavailable, retry later. The Love this FREE App? section is optional; it links to Ehsan.ART, but donation processing is not yet configured.
+See the installation guide and About > Credits & Licenses for setup, software acknowledgments and license information. Open About to see the installed version/build and the latest verified stable public release. An update link opens the official GitHub release page; no automatic install is performed. If the repository or network is unavailable, retry later. The Love this FREE App? section is optional and explains why the app is offered to everyone for FREE rather than hypothetically priced in the hundreds of dollars, with potential productivity value in the thousands of dollars (not guaranteed). When contributions are enabled, 11% of each contribution to this app will directly support Ehsan’s Unity & Peace Mission. The suggested amounts are informational only, donation processing is not yet configured, and the Ehsan.ART link opens its website. All features remain free; contributions are voluntary.
 
 
 ### How It Works and processing time

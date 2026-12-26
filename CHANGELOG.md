@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10895)
+# v1.8.4 RC9 — development candidate (build 10896)
+
+- RC9 build 10896: founder-requested Pay it forward wording explains why the app is offered FREE rather than hypothetically sold for hundreds of dollars, with potential (not guaranteed) productivity value in the thousands, and the future 11% contribution allocation to Ehsan’s Unity & Peace Mission. No payments enabled; amounts remain informational, existing Ehsan.ART link and free access unchanged.
 
 - RC9 build 10895: contextual purple Frame Harvester numbering. Direct Local Video displays Step 2 after Destination Parent Folder; URL, Screen Capture and video-output Batch Mode retain Step 3. The Finder checkbox follows the displayed step; preferences, capture, recognition and packaging are unchanged.
 

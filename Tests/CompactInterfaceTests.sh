@@ -127,6 +127,23 @@ grep -Fq 'PanelDisclosure(tint: .orange, isExpanded: $presentation.donationExpan
 ! grep -Fq 'PanelDisclosure(number: 4' main.swift
 grep -Fq 'if showsVisualExtraction || visualKnowledge.busy' main.swift
 grep -Fq 'Text("Love this FREE App?")' main.swift
+# Founder commitment applies only once contribution payments are enabled; amounts stay informational.
+giving_panel=$(awk '/private var donation: some View/{f=1} /private var content: some View/{f=0} f' main.swift)
+grep -Fq 'Text("If our HartBeat OS Knowledge Harvester makes your life better, help us make the world and this app a little better.")' <<< "$giving_panel"
+grep -Fq 'Text("We could have priced this app in the hundreds of dollars, with the potential to deliver thousands of dollars in productivity value. Instead, we chose to make it available to humanity for FREE — so those who need it can use it, and those who wish to give can support worthy causes.")' <<< "$giving_panel"
+grep -Fq 'Text("When contributions are enabled, 11% of each contribution to this app will directly support Ehsan’s Unity & Peace Mission.")' <<< "$giving_panel"
+grep -Fq 'Text("Support this app and Ehsan.ART’s Unity & Peace (UP World) Project.")' <<< "$giving_panel"
+grep -Fq 'ForEach(["$1", "$5", "$20", "Other"]' <<< "$giving_panel"
+grep -Fq 'Text("Suggested contributions. Payment options are not configured yet.")' <<< "$giving_panel"
+grep -Fq 'Text("Contributions are voluntary. All features remain free.")' <<< "$giving_panel"
+grep -Fq 'Link("Discover Ehsan.ART", destination: URL(string: "https://ehsan.art")!)' <<< "$giving_panel"
+test "$(grep -Fc 'Link(' <<< "$giving_panel")" = 1
+if grep -Eq 'Button\(|onTapGesture|openURL|https?://' <<< "$(grep -vF 'Link("Discover Ehsan.ART"' <<< "$giving_panel")"; then
+    echo 'Unexpected interactive payment control or destination in the Pay it forward panel.' >&2; exit 1
+fi
+for guide in README.md ABOUT.md USER_GUIDE.md; do
+    grep -Fq 'When contributions are enabled, 11% of each contribution to this app will directly support Ehsan’s Unity & Peace Mission.' "$guide"
+done
 grep -Fq 'Bundle.main.url(forResource: "HartBeatOS-KnowledgeHarvester", withExtension: "icns")' main.swift
 grep -Fq 'Local Video — Intelligent Frame Harvester' main.swift
 grep -Fq 'case .localVisual: presentation.visualExpanded = true; visualKnowledge.choose()' main.swift
