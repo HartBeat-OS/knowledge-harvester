@@ -25,7 +25,8 @@ grep -Fq 'mv "$STAGE/processing-progress-tests" "$ROOT/build/processing-progress
 for needle in 'One sample per second is not one saved image per second' '108,000' '3,600' '40–80' '63–67 min' '56–60 minutes' 'not a measured benchmark' 'Choose your sensitivity' '2,000 saved snapshots'; do
     grep -Fq "$needle" ProcessingProgressView.swift
 done
-grep -Fq 'Est. human time saved' ProcessingProgressView.swift
+! grep -Fq 'Est. human time saved' ProcessingProgressView.swift
+! grep -Fq 'state.estimatedManualTimeSaved' ProcessingProgressView.swift
 grep -Fq 'manualComparison: .viewing' VisualKnowledgeEngine.swift
 grep -Fq 'manualComparison: .listening' ProcessingProgress.swift
 grep -Fq 'Processing speed depends on your computer' ProcessingProgressView.swift
@@ -74,7 +75,10 @@ grep -Fq 'reuseExistingTranscript && copied.contains("transcript.md")' VisualKno
 grep -Fq 'if mode == .video, let visualOptions, let visualDestination' CreatorLibraryView.swift
 grep -Fq 'Video retained; Step 3 failed:' CreatorLibraryView.swift
 grep -Fq '@AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false' main.swift
-grep -Fq 'Toggle("Automatically Run Step 3 after video is harvested", isOn: $autoVisual)' main.swift
+grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
+grep -Fq 'Automatically Run Step 3 after local video is processed' main.swift
+grep -Fq '1 video selected' VisualKnowledgeView.swift
+grep -Fq 'model.inputs.map(\.lastPathComponent)' VisualKnowledgeView.swift
 grep -Fq 'Toggle("Automatically Run Step 3 after each video is harvested", isOn: $autoVisual)' CreatorLibraryView.swift
 grep -Fq 'Automatically Run Step 3 after video is harvested' USER_GUIDE.md
 grep -Fq 'Automatically Run Step 3 after each video is harvested' USER_GUIDE.md

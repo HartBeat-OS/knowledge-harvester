@@ -36,7 +36,7 @@ action_source=$(awk '/private var actions: some View/{f=1} /private var donation
 grep -Fq 'if let page = captureHelpPage {' <<< "$action_source"
 grep -Fq 'Label("How It Works", systemImage: "info.circle")' <<< "$action_source"
 capture_help=$(awk '/enum CaptureHelpKind/{f=1} f' ProcessingProgressView.swift)
-for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'Apple ScreenCaptureKit' 'Stop Capture' 'Core Audio' 'audio-original.caf' 'Generate transcript (speech)' 'Logos, Graphics & Illustrations' 'Photos, People & Objects' 'Automatically copy screen shot to clipboard' 'existing clipboard is left untouched' '24 million pixels' 'No video, audio or transcript is generated'; do
+for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'Apple ScreenCaptureKit' 'Stop Capture' 'Core Audio' 'audio-original.caf' 'Generate transcript (speech)' 'Logos, Graphics & Illustrations' 'Photos, People & Objects' 'Automatically copy original screenshot to clipboard' 'existing clipboard is left untouched' '24 million pixels' 'No video, audio or transcript is generated'; do
     grep -Fq "$needle" <<< "$capture_help"
 done
 grep -A8 -F 'if activeAction == .download {' main.swift | grep -Fq 'openInformation(.urlVideoHowItWorks)'
@@ -69,7 +69,7 @@ grep -Fq '.onReceive(visualKnowledge.$busy) { if $0 { closeAuxiliaryWindows() } 
 grep -Fq '.onReceive(presentation.$panel) { if $0 != nil { closeAuxiliaryWindows() } }' main.swift
 grep -Fq '.onDisappear { closeAuxiliaryWindows() }' main.swift
 ! grep -Eq 'HelpSheet|HelpPresentation|presentation\.panel = \.(about|instructions|dependencies|installation)' main.swift
-help_source=$(awk '/struct BundledHelpView: View/{f=1} /private enum SettingsPanel/{f=0} f' main.swift)
+help_source=$(awk '/struct BundledHelpView: View/{f=1} /struct DownloaderSettingsView: View/{f=0} f' main.swift)
 dependencies_source=$(awk '/struct DependenciesView: View/{f=1} /^enum MainPanel/{f=0} f' main.swift)
 for source in "$help_source" "$dependencies_source"; do
     grep -Fq 'ScrollView {' <<< "$source"

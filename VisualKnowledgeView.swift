@@ -23,7 +23,7 @@ final class VisualKnowledgeModel: ObservableObject {
         guard panel.urls.count <= VisualPolicy.maxInputs else { status = "Select at most 20 videos per run."; return }
         inputs = panel.urls
         results = []
-        status = String(inputs.count) + (inputs.count == 1 ? " video selected." : " videos selected.")
+        status = ""
     }
     func startAutomatic(video: URL, destination: String, options: VisualOptions, openDestination: Bool, session: ProcessingSession) {
         guard !busy else { return }
@@ -85,6 +85,7 @@ struct VisualKnowledgeView: View {
     let destination: String
     let otherBusy: Bool
     @Binding var expanded: Bool
+    let allowsManualSelection: Bool
     let showHowItWorks: Bool
     let onHowItWorks: () -> Void
     @AppStorage("ivkeMode") private var mode: VisualMode = .smart
@@ -105,11 +106,24 @@ struct VisualKnowledgeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
-                        Text(model.inputs.isEmpty ? "Existing local videos" : model.inputs.count == 1 ? model.inputs[0].lastPathComponent : String(model.inputs.count) + " videos selected")
-                            .lineLimit(1).help(model.inputs.map(\.path).joined(separator: "\n"))
-                        Spacer()
+                        VStack(alignment: .leading, spacing: 4) {
+                            if allowsManualSelection || model.busy {
+                                Text(model.inputs.count == 1 ? "1 video selected" : "\(model.inputs.count) videos selected")
+                                    .font(.headline)
+                                if !model.inputs.isEmpty {
+                                    Text(model.inputs.map(\.lastPathComponent).joined(separator: ", "))
+                                        .font(.callout).lineLimit(3)
+                                        .help(model.inputs.map(\.path).joined(separator: "\n"))
+                                        .textSelection(.enabled)
+                                }
+                            } else {
+                                Text("Video will be selected automatically").font(.headline)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .trailing, spacing: 4) {
-                            Button("Choose Videos…") { model.choose() }
+                            if allowsManualSelection {
+                                Button("Choose Videos…") { model.choose() }
+                            }
                             if showHowItWorks {
                                 Button(action: onHowItWorks) {
                                     Label("How It Works", systemImage: "info.circle").font(.caption)
@@ -137,7 +151,7 @@ struct VisualKnowledgeView: View {
                         ForEach(VisualImageFormat.allCases) { item in Text(item.rawValue).tag(item) }
                     }.pickerStyle(.segmented)
                     Toggle("Generate timestamped transcript if needed (Whisper)", isOn: $timestampTranscript)
-                    Text("Automatic frame harvesting reuses an available transcript instead of transcribing again; timestamps are included when available.").font(.caption).foregroundStyle(.secondary)
+                    Text("Automatic frame harvesting reuses existing transcripts and cues. In manual mode, if a plain transcript has no timestamps, this option runs Whisper again to generate timed cues; uncheck it to reuse the plain transcript only.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)", isOn: $zip)
                     Text("Existing library items: a new package beside the video. Other videos: Visual Knowledge in the fixed Knowledge Library. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Open destination folder after Step 3", isOn: $openDestination)
@@ -147,16 +161,20 @@ struct VisualKnowledgeView: View {
                     Button("Cancel") { model.cancel() }
                 } else {
                     HStack {
-                        Button("Harvest Video Frames") { model.start(destination: destination, options: options, openDestination: openDestination) }
-                            .buttonStyle(.borderedProminent).tint(.purple)
-                            .disabled(otherBusy || model.inputs.isEmpty)
+                        if allowsManualSelection {
+                            Button("Harvest Video Frames") { model.start(destination: destination, options: options, openDestination: openDestination) }
+                                .buttonStyle(.borderedProminent).tint(.purple)
+                                .disabled(otherBusy || model.inputs.isEmpty)
+                        }
                         Spacer()
                         if !model.results.isEmpty {
                             Button("Show Packages") { model.reveal() }
                         }
                     }
                 }
-                Text(model.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                if !model.status.isEmpty && (allowsManualSelection || model.busy || !model.results.isEmpty) {
+                    Text(model.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
             }.padding(.top, 6)
         } label: {
             HStack {

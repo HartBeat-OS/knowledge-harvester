@@ -14,9 +14,10 @@ struct CompactActionPolicyTests {
         for action in KnowledgeAction.allCases {
             precondition(action.showsDirectDownloadSetup == (action == .download))
             precondition(action.showsInlineAutomaticVisualOption == (action == .video))
-            precondition(action.selectedActionCaption == (action == .download ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"))
+            precondition(action.selectedActionCaption == (action == .localVisual ? nil : action == .download ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"))
             precondition((action.showsDirectDownloadSetup || action.showsInlineAutomaticVisualOption) == action.supportsAutomaticVisualExtraction)
-            precondition(action.showsVisualExtraction == [.download, .video, .localVisual].contains(action))
+            precondition(action.showsVisualExtraction(automatic: true) == [.download, .video, .localVisual].contains(action))
+            precondition(action.showsVisualExtraction(automatic: false) == (action == .localVisual))
             precondition(action.supportsAutomaticVisualExtraction == [.download, .video].contains(action))
             action.remember(in: defaults)
             precondition(KnowledgeAction.restored(from: defaults) == action)
