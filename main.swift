@@ -1755,8 +1755,10 @@ struct ContentView: View {
                     }
                 }
             }.padding(.top, 6)
-            if !validDownloadURL && !appBusy {
-                Text("Paste a complete HTTPS video URL to enable downloading.")
+            if !appBusy {
+                Text(validDownloadURL
+                     ? "Click the URL Video + Audio + Transcript button below to begin harvesting."
+                     : "Paste the video source URL (https://...), then click the button below to harvest it.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

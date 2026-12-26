@@ -165,9 +165,14 @@ download_setup=$(awk '/private var downloadSetup: some View/{f=1} /private var d
 if grep -Fq 'automaticVisualToggle' <<< "$download_setup"; then
     echo "Automatic Step 3 checkbox remains in URL input form." >&2; exit 1
 fi
-grep -Fq 'if !validDownloadURL && !appBusy {' <<< "$download_setup"
-grep -Fq 'Paste a complete HTTPS video URL to enable downloading.' <<< "$download_setup"
-test "$(grep -Fc 'Paste a complete HTTPS video URL to enable downloading.' main.swift)" = 1
+grep -Fq 'if !appBusy {' <<< "$download_setup"
+grep -Fq 'Text(validDownloadURL' <<< "$download_setup"
+grep -Fq 'Paste the video source URL (https://...), then click the button below to harvest it.' <<< "$download_setup"
+grep -Fq 'Click the URL Video + Audio + Transcript button below to begin harvesting.' <<< "$download_setup"
+test "$(grep -Fc 'Paste the video source URL (https://...), then click the button below to harvest it.' main.swift)" = 1
+if grep -Fq 'Paste a complete HTTPS video URL to enable downloading.' main.swift; then
+    echo "Obsolete URL guidance remains." >&2; exit 1
+fi
 grep -Fq 'Menu {' <<< "$download_setup"
 grep -Fq 'Picker("Direct-download source", selection: $model.platform)' <<< "$download_setup"
 grep -Fq 'ForEach(platforms, id: \.self) { item in Text(platformName(item)).tag(item) }' <<< "$download_setup"
