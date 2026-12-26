@@ -1,5 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10886)
+# v1.8.4 RC9 — development candidate (build 10887)
 
+- RC9 build 10887: group the Screen Capture action, Change and help controls, and automatic Step 3 checkbox inside a single fixed red-bordered numbered Step 2 setup panel, keeping the Stop control visible during recording. URL setup and other actions unchanged.
 - Revised RC9 build 10886: exclude visibly clipped trailing hashtags in extractor titles/descriptions (ASCII or Unicode ellipsis) unless independently present as complete source tags. New Step 3 packages remove a corroborated clipped token from legacy sidecars without changing original files or earlier ZIPs; preserve genuine short tags and ambiguous legacy entries.
 - Make Step 3 opt-in for URL Video and Screen Capture; direct Local Video skips the numbered Step 2 instruction but retains action navigation. Screen Capture checkbox reads “Automatically Run Step 3 Harvesting Frames from Video” (build 10885). Automatic acquisition uses the saved video, not a stale manually selected file. Batch Mode retains its existing controls.
 - Group video count and filenames at the top of Step 3.

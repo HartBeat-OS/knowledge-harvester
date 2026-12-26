@@ -1803,7 +1803,7 @@ struct ContentView: View {
         }
     }
 
-    private var actions: some View {
+    private var actionControls: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let caption = activeAction.selectedActionCaption {
                 HStack(alignment: .firstTextBaseline) {
@@ -1860,8 +1860,45 @@ struct ContentView: View {
                     .disabled(appBusy)
                 }
             }
-            if activeAction.showsInlineAutomaticVisualOption {
+        }
+    }
+
+    // Unlike the download form, recording controls must stay visible (including Stop).
+    // A fixed numbered panel uses the same tint, spacing and border as the other setup panels.
+    private var screenCaptureSetup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text("2").font(.headline.monospacedDigit())
+                    .frame(minWidth: 14, alignment: .center)
+                Label("Screen capture setup", systemImage: "record.circle").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.red.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                actionControls
                 automaticVisualToggle
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.red.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.red.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
+    private var actions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if activeAction.showsScreenCaptureSetup {
+                screenCaptureSetup
+            } else {
+                actionControls
             }
             if presentation.menuExpanded && !appBusy {
                 VStack(spacing: 5) {

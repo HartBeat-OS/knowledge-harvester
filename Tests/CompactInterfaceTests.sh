@@ -11,11 +11,20 @@ grep -Fq 'isOn: $presentation.batchMode' main.swift
 grep -Fq 'PanelDisclosure(number: 1, tint: .blue, isExpanded: $presentation.destinationExpanded)' main.swift
 grep -Fq 'PanelDisclosure(number: 2, tint: .green, isExpanded: $presentation.setupExpanded)' main.swift
 grep -Fq 'var showsDirectDownloadSetup: Bool { self == .download }' CompactActionPolicy.swift
-grep -Fq 'var showsInlineAutomaticVisualOption: Bool { self == .video }' CompactActionPolicy.swift
+grep -Fq 'var showsScreenCaptureSetup: Bool { self == .video }' CompactActionPolicy.swift
 grep -Fq 'setupExpanded = choice.showsDirectDownloadSetup' main.swift
 grep -Fq 'setupExpanded = action.showsDirectDownloadSetup' main.swift
 grep -A2 -F 'if activeAction.showsDirectDownloadSetup {' main.swift | grep -Fq 'downloadSetup'
-grep -A2 -F 'if activeAction.showsInlineAutomaticVisualOption {' main.swift | grep -Fq 'automaticVisualToggle'
+grep -A2 -F 'if activeAction.showsScreenCaptureSetup {' main.swift | grep -Fq 'screenCaptureSetup'
+screen_setup=$(awk '/private var screenCaptureSetup: some View/{f=1} /private var actions: some View/{f=0} f' main.swift)
+grep -Fq 'Text("2").font(.headline.monospacedDigit())' <<< "$screen_setup"
+grep -Fq 'Label("Screen capture setup", systemImage: "record.circle")' <<< "$screen_setup"
+grep -Fq 'actionControls' <<< "$screen_setup"
+grep -Fq 'automaticVisualToggle' <<< "$screen_setup"
+grep -Fq 'strokeBorder(Color.red.opacity(0.65), lineWidth: 1)' <<< "$screen_setup"
+# The capture controls (including Stop) must not disappear or be disabled by a parent panel.
+! grep -Eq 'PanelDisclosure|\.disabled\(appBusy\)|isExpanded|menuExpanded' <<< "$screen_setup"
+test "$(grep -Fc 'automaticVisualToggle' main.swift)" = 3
 grep -Fq 'Text(caption).font(.caption.weight(.semibold)).foregroundStyle(.primary)' main.swift
 grep -Fq 'showsDirectDownloadSetup ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"' CompactActionPolicy.swift
 grep -Fq 'Text("Video URL")' main.swift
@@ -26,7 +35,7 @@ grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift
 grep -Fq 'Automatically Run Step 3 Harvesting Frames from Video' main.swift
 grep -A12 -F 'private var automaticVisualToggle: some View {' main.swift | grep -Fq '.disabled(appBusy)'
 grep -Fq 'activeAction.showsVisualExtraction(automatic: autoVisual)' main.swift
-grep -Fq 'if self == .localVisual { return nil }' CompactActionPolicy.swift
+grep -Fq 'if self == .localVisual || showsScreenCaptureSetup { return nil }' CompactActionPolicy.swift
 grep -Fq 'case .video: model.beginScreenCapture(onVideoReady: automaticHandler())' main.swift
 grep -Fq 'func beginScreenCapture(sourceURL: String = "", onVideoReady: VideoReadyHandler? = nil)' main.swift
 grep -Fq 'let suppliedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)' main.swift

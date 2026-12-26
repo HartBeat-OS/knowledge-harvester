@@ -3,9 +3,9 @@ import Foundation
 enum KnowledgeAction: String, CaseIterable, Identifiable {
     case download, video, local, audio, screenshot, localVisual
     var showsDirectDownloadSetup: Bool { self == .download }
-    var showsInlineAutomaticVisualOption: Bool { self == .video }
+    var showsScreenCaptureSetup: Bool { self == .video }
     var selectedActionCaption: String? {
-        if self == .localVisual { return nil }
+        if self == .localVisual || showsScreenCaptureSetup { return nil }
         return showsDirectDownloadSetup ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below"
     }
     func showsVisualExtraction(automatic: Bool) -> Bool {
