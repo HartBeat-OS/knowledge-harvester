@@ -1,7 +1,8 @@
-# v1.8.4 RC9 — development candidate (build 10883)
+# v1.8.4 RC9 — development candidate (build 10884)
 
 - Make Step 3 opt-in for URL Video and Screen Capture; direct Local Video skips the numbered Step 2 instruction but retains action navigation. Distinct recording checkbox label. Automatic acquisition uses the saved video, not a stale manually selected file. Batch Mode retains its existing controls.
-- Group video count and filenames at the top of Step 3; clarify why manual timestamp generation may run Whisper again.
+- Group video count and filenames at the top of Step 3.
+- Revised RC9 build 10884: one Whisper recognition pass writes both Markdown and SRT in URL, local media, screen/system audio, batch and Step 3 workflows. Source captions generate a matching pair without Whisper. Step 3 reuses existing library transcripts/cues; legacy plain-only text is kept without retranscription. Automatic Step 3 never retries failed/missing speech recognition; manual generation is available when no transcript exists. Paired outputs preserve earlier files.
 - Remove estimated human time saved from the shared live progress view; retain elapsed, duration, measured progress and reliable stage estimates.
 - Display the installed bundle version/candidate/build in the main header.
 - Add mutually exclusive original/transparent PNG clipboard choices; preserve existing preference, originals and failure reporting. No transparent fallback; explain segmentation limitations and first-use permissions.

@@ -212,6 +212,7 @@ struct IllustratedGuidePanel: View {
                         file("video.mp4", 3, "video", .red)
                         file("audio.mp3", 3, "waveform", .orange)
                         file("transcript.md", 3)
+                        file("transcript-timestamped.srt", 3, detail: "Matching timed cues when available")
                         file("description.txt", 3, "doc.text", .green)
                         file("hashtags.txt", 3, "number", .green)
                         file("source-url.txt", 3, "link", .teal)
@@ -223,6 +224,7 @@ struct IllustratedGuidePanel: View {
                 file("video.mp4", 2, "video", .red)
                 file("audio.mp3", 2, "waveform", .orange)
                 file("transcript.md", 2)
+                file("transcript-timestamped.srt", 2, detail: "Matching timed cues when available")
                 file("source-url.txt", 2, "link", .teal)
                 file("source-id.txt", 2, "doc.text", .secondary, detail: "Extractor ID, when available")
                 file("description.txt / hashtags.txt", 2, "doc.text", .green, detail: "When available")
@@ -237,6 +239,7 @@ struct IllustratedGuidePanel: View {
                 file("video.mp4", 1, "video", .red)
                 file("audio.mp3", 1, "waveform", .orange)
                 file("transcript.md", 1)
+                file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
                 file("capture-metadata.json", 1, "doc.badge.gearshape", .secondary)
                 file("source-url.txt", 1, "link", .teal)
                 file("media-status.txt / transcript-status.txt", 1, "doc.badge.gearshape", .secondary)
@@ -246,6 +249,7 @@ struct IllustratedGuidePanel: View {
                 file("audio-original.caf", 1, "waveform", .orange)
                 file("audio.mp3", 1, "waveform", .orange)
                 file("transcript.md", 1, detail: "Only if requested and created")
+                file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
                 file("capture-metadata.json", 1, "doc.badge.gearshape", .secondary)
                 file("media-status.txt / transcript-status.txt", 1, "doc.badge.gearshape", .secondary)
             }
@@ -258,7 +262,8 @@ struct IllustratedGuidePanel: View {
             GuideFolder("Local Media", detail: "Single-file transcription for media outside the library") {
                 folder("Media filename", 0)
                 file("transcript.md", 1)
-                caption("For media already in the library, new transcripts are saved alongside the source, using transcript.md, transcript (2).md, and so on. Repeated external media creates Media filename (2), etc.")
+                file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
+                caption("For media already in the library, new matched Markdown/SRT pairs are saved alongside the source, with matching (2), (3), and later suffixes. Repeated external media creates Media filename (2), etc.")
             }
             GuideFolder("Local", detail: "Batch transcribe an existing local folder") {
                 folder("Input folder name", 0)
@@ -266,6 +271,7 @@ struct IllustratedGuidePanel: View {
                 file("creator-index.json / batch-status.json / batch-failures.json", 1, "doc.badge.gearshape", .secondary)
                 folder("Media filename", 1)
                 file("transcript.md", 2)
+                file("transcript-timestamped.srt", 2, detail: "Matching timed cues when available")
                 file("metadata.json", 2, "doc.badge.gearshape", .secondary)
             }
             GuideFolder("Visual Knowledge", detail: "Harvested frames from an external local video") {
@@ -306,7 +312,7 @@ struct IllustratedGuidePanel: View {
             GuideArrow()
             LazyVGrid(columns: tiles, spacing: 8) {
                 GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Collect stable visual changes, interval frames, or both. Number and timestamp the snapshots.", tint: .purple)
-                GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "Reuse available text/cues. Manual timestamp generation may run Whisper again when only plain text exists.", tint: .blue)
+                GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "One Whisper pass generates text and timed cues. Reuse associated library transcripts and keep legacy plain text without reprocessing.", tint: .blue)
             }
             GuideArrow()
             HStack(alignment: .top, spacing: 8) {

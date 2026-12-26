@@ -118,12 +118,12 @@ final class VideoModel: ObservableObject {
                 }
                 let output = try LibraryDestination.nextTranscript(in: outputFolder)
                 let title = media.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "\n", with: " ")
-                let markdown = "# " + title + "\n\nTranscript source: Local whisper.cpp speech recognition of selected file. Machine-generated; not independently verified.\n\n## Transcript\n\n" + transcript + "\n"
-                try Data(markdown.utf8).write(to: output, options: .withoutOverwriting)
+                let markdown = "# " + title + "\n\nTranscript source: Local whisper.cpp speech recognition of selected file. Machine-generated; not independently verified.\n\n## Transcript\n\n" + transcript.text + "\n"
+                try transcript.save(markdown: markdown, to: output)
                 await MainActor.run {
                     self.busy = false
-                    self.status = "Local transcript saved: " + output.lastPathComponent
-                    NSWorkspace.shared.activateFileViewerSelecting([output])
+                    self.status = "Local text and timestamped transcripts saved."
+                    NSWorkspace.shared.activateFileViewerSelecting([output, SpeechTranscript.timingURL(for: output)])
                 }
             } catch {
                 await MainActor.run {
@@ -659,7 +659,7 @@ final class VideoModel: ObservableObject {
 
     nonisolated static func localTranscription(
         audioPath: String, outputFolder: String, ffmpeg: String, session: ProcessingSession? = nil
-    ) throws -> String {
+    ) throws -> SpeechTranscript {
         let fm = FileManager.default
         let bins = ["/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"]
         guard let binary = bins.first(where: { fm.isExecutableFile(atPath: $0) }) else {
@@ -681,17 +681,9 @@ final class VideoModel: ObservableObject {
         try ProcessingCommand.ffmpeg(ffmpeg, ["-nostdin", "-y", "-i", audioPath,
                              "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav],
                              stage: "Preparing audio for Whisper", session: session)
-        let language = URL(fileURLWithPath: model).lastPathComponent.contains(".en") ? "en" : "auto"
-        try ProcessingCommand.whisper(binary, ["-m", model, "-f", wav, "-l", language, "-otxt", "-of", prefix],
-                                      wav: wav, ffmpeg: ffmpeg, session: session)
-        let text = try String(contentsOfFile: prefix + ".txt", encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
-            throw NSError(domain: "HartBeatDownloader", code: 12, userInfo: [
-                NSLocalizedDescriptionKey: "Whisper returned an empty transcript."
-            ])
+        return try SpeechTranscript.recognize(model: model, wav: wav, prefix: prefix) { args in
+            _ = try ProcessingCommand.whisper(binary, args, wav: wav, ffmpeg: ffmpeg, session: session)
         }
-        return text
     }
 
     // ffprobe verifies that a real decodable stream exists. An MP4 extension
@@ -916,14 +908,16 @@ final class VideoModel: ObservableObject {
                     sourceURL: link, captionName: URL(fileURLWithPath: saved).lastPathComponent)
                 guard let body = markdown.components(separatedBy: "## Transcript\n\n").last,
                       !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-                try markdown.write(toFile: markdownFile, atomically: true, encoding: .utf8)
+                guard SpeechTranscript.hasTimedCues(raw) else { continue }
+                let pair = try SpeechTranscript(text: body, cues: raw)
+                try pair.save(markdown: markdown, to: URL(fileURLWithPath: markdownFile))
                 created = true
             } catch {
                 captionError = error.localizedDescription
             }
         }
         if created {
-            status = "TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS\nTranscript: transcript.md"
+            status = "TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt"
         } else {
             do {
                 guard hasAudio else {
@@ -941,12 +935,11 @@ final class VideoModel: ObservableObject {
                     "Transcript source: Local whisper.cpp speech recognition\n\n" +
                     "Processing: Generated from downloaded audio; machine transcription " +
                     "may contain errors and has not been independently verified.\n\n" +
-                    "## Transcript\n\n" + transcript + "\n"
-                try markdown.write(toFile: markdownFile, atomically: true, encoding: .utf8)
-                status = "TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md"
+                    "## Transcript\n\n" + transcript.text + "\n"
+                try transcript.save(markdown: markdown, to: URL(fileURLWithPath: markdownFile))
+                status = "TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt"
             } catch {
-                // Do not claim a transcript when none exists or leave stale content.
-                try? fm.removeItem(atPath: markdownFile)
+                // Pair saving never overwrites or removes a pre-existing transcript.
                 status = "TRANSCRIPT_NOT_CREATED\n" + error.localizedDescription
             }
         }

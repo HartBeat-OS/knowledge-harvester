@@ -206,9 +206,9 @@ enum CreatorLibraryEngine {
         session?.begin("Saving batch transcript and verifying original")
         if item.local, try hashFile(URL(fileURLWithPath: item.source)) != item.id { throw fail("Original changed while transcribing.") }
         let dateLabel = item.local ? "Local file modification date" : "Reported upload date"
-        let md = "# " + CreatorPolicy.safeText(item.title) + "\n\nSource: " + CreatorPolicy.safeText(item.source) + "\n\n" + dateLabel + ": " + (item.date ?? "Unknown") + "\n\nMachine-generated with local whisper.cpp (" + URL(fileURLWithPath: model).lastPathComponent + "); not independently verified.\n\n## Transcript\n\n" + body + "\n"
+        let md = "# " + CreatorPolicy.safeText(item.title) + "\n\nSource: " + CreatorPolicy.safeText(item.source) + "\n\n" + dateLabel + ": " + (item.date ?? "Unknown") + "\n\nMachine-generated with local whisper.cpp (" + URL(fileURLWithPath: model).lastPathComponent + "); not independently verified.\n\n## Transcript\n\n" + body.text + "\n"
         let bytes = Data(md.utf8)
-        try bytes.write(to: stage.appendingPathComponent("transcript.md"), options: .atomic)
+        try body.save(markdown: md, to: stage.appendingPathComponent("transcript.md"))
         if !item.local {
             try Data(item.source.utf8).write(to: stage.appendingPathComponent("source-url.txt"))
             try SourceMetadata(description: item.description, hashtags: item.hashtags ?? []).writeSidecars(to: stage)

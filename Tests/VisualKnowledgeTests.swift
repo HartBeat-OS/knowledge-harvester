@@ -185,7 +185,7 @@ enum VisualKnowledgeTests {
         for name in ["metadata.json", "captions.srt", "description.txt", "snapshot-index.json"] {
             precondition(FileManager.default.fileExists(atPath: output.appendingPathComponent(name).path))
         }
-        // Automatic extraction must not invoke Whisper again for an existing plain transcript.
+        // Manual and automatic extraction share the same reuse policy for legacy plain transcripts.
         let autoItem = dest.appendingPathComponent("AutomaticReuse")
         try FileManager.default.createDirectory(at: autoItem, withIntermediateDirectories: false)
         let autoVideo = autoItem.appendingPathComponent("video.mp4")
@@ -194,13 +194,41 @@ enum VisualKnowledgeTests {
         let autoOptions = VisualOptions(mode: .fixed, sensitivity: .balanced, interval: 2, format: .jpeg,
             recognizeText: false, timestampTranscript: true, zip: true)
         let auto = try await VisualKnowledgeEngine.extract(video: autoVideo, destination: dest.path,
-            options: autoOptions, whisperModel: nil, reuseExistingTranscript: true) { _, _ in }
+            options: autoOptions, whisperModel: nil) { _, _ in }
         let autoManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: auto.appendingPathComponent("snapshot-index.json")))
         precondition(autoManifest.transcriptStatus.contains("no repeat transcription"))
         precondition(FileManager.default.fileExists(atPath: auto.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path))
         let autoBytes = try Data(contentsOf: auto.appendingPathComponent("transcript.md"))
         precondition(autoBytes == Data("Existing plain transcript".utf8))
         precondition(FileManager.default.fileExists(atPath: autoVideo.path))
+        // A valid new pair is reused with no model installed; the exact stored cues enter the ZIP as Markdown.
+        let pairedItem = dest.appendingPathComponent("PairedReuse")
+        try FileManager.default.createDirectory(at: pairedItem, withIntermediateDirectories: false)
+        let pairedVideo = pairedItem.appendingPathComponent("video.mp4")
+        try FileManager.default.copyItem(at: src, to: pairedVideo)
+        let pairCues = "1\n00:00:00,000 --> 00:00:02,000\nFixture speech.\n"
+        let pair = try SpeechTranscript(text: "Fixture speech.", cues: pairCues)
+        try pair.save(markdown: "# Transcript\n\nFixture speech.", to: pairedItem.appendingPathComponent("transcript.md"))
+        let paired = try await VisualKnowledgeEngine.extract(video: pairedVideo, destination: dest.path,
+            options: autoOptions, whisperModel: nil) { _, _ in }
+        let pairedManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: paired.appendingPathComponent("snapshot-index.json")))
+        precondition(pairedManifest.transcriptStatus.contains("Existing timestamped cues reused (no repeat transcription)"))
+        let pairedCues = try String(contentsOf: paired.appendingPathComponent("transcript-timestamped.srt"), encoding: .utf8)
+        precondition(pairedCues == pairCues)
+        let pairedExport = root.appendingPathComponent("paired-export")
+        try FileManager.default.createDirectory(at: pairedExport, withIntermediateDirectories: false)
+        try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", paired.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", pairedExport.path])
+        let pairedMarkdown = try String(contentsOf: pairedExport.appendingPathComponent("transcript-timestamped.md"), encoding: .utf8)
+        precondition(pairedMarkdown.contains("Fixture speech.") && pairedMarkdown.contains("00:00:00,000 --> 00:00:02,000"))
+        let missingItem = dest.appendingPathComponent("NoAutomaticRetry")
+        try FileManager.default.createDirectory(at: missingItem, withIntermediateDirectories: false)
+        let missingVideo = missingItem.appendingPathComponent("video.mp4")
+        try FileManager.default.copyItem(at: src, to: missingVideo)
+        let noRetry = try await VisualKnowledgeEngine.extract(video: missingVideo, destination: dest.path,
+            options: autoOptions, whisperModel: "/must-not-run", generateMissingTranscript: false) { _, _ in }
+        let noRetryManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: noRetry.appendingPathComponent("snapshot-index.json")))
+        precondition(noRetryManifest.transcriptStatus.contains("No automatic retry after acquisition"))
+        precondition(!FileManager.default.fileExists(atPath: noRetry.appendingPathComponent("transcript.md").path))
         let managedAfter = try Data(contentsOf: managed)
         precondition(managedAfter == original)
         for (name, content) in fixture {

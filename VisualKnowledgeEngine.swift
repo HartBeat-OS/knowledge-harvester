@@ -89,6 +89,12 @@ enum VisualKnowledgeEngine {
             guard let values = try? src.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true,
                   let size = values.fileSize, size > 0, size <= 32 * 1024 * 1024 else { continue }
+            if name == "transcript-timestamped.srt" || name == "captions.srt" {
+                guard let cues = try? String(contentsOf: src, encoding: .utf8), SpeechTranscript.hasTimedCues(cues) else { continue }
+            } else if name == "transcript.md" {
+                guard let body = try? String(contentsOf: src, encoding: .utf8),
+                      !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            }
             try fm.copyItem(at: src, to: payload.appendingPathComponent(name))
             copied.append(name)
         }
@@ -100,19 +106,12 @@ enum VisualKnowledgeEngine {
         let prefix = scratch.appendingPathComponent("speech")
         try ProcessingCommand.ffmpeg(ffmpeg, ["-nostdin", "-v", "error", "-i", video.path, "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav.path], stage: "Preparing audio for Whisper", session: session, collect: false)
         try Task.checkCancellation()
-        let language = URL(fileURLWithPath: model).lastPathComponent.contains(".en") ? "en" : "auto"
-        try ProcessingCommand.whisper(whisper, ["-m", model, "-f", wav.path, "-l", language, "-otxt", "-osrt", "-of", prefix.path], wav: wav.path, ffmpeg: ffmpeg, session: session, collect: false)
-        try Task.checkCancellation()
-        let srt = prefix.appendingPathExtension("srt")
-        let txt = prefix.appendingPathExtension("txt")
-        let body = try String(contentsOf: txt, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        let cues = try String(contentsOf: srt, encoding: .utf8)
-        guard !body.isEmpty, cues.contains("-->") else { throw fail("Whisper did not produce a nonempty timestamped transcript.") }
-        try fm.copyItem(at: srt, to: payload.appendingPathComponent("transcript-timestamped.srt"))
-        let transcript = payload.appendingPathComponent("transcript.md")
-        if !fm.fileExists(atPath: transcript.path) {
-            try Data(("# Transcript\n\nMachine-generated locally with Whisper; verify against the original.\n\n" + body + "\n").utf8).write(to: transcript, options: .withoutOverwriting)
+        let transcript = try SpeechTranscript.recognize(model: model, wav: wav.path, prefix: prefix.path) { args in
+            _ = try ProcessingCommand.whisper(whisper, args, wav: wav.path, ffmpeg: ffmpeg, session: session, collect: false)
         }
+        try Task.checkCancellation()
+        try transcript.save(markdown: "# Transcript\n\nMachine-generated locally with Whisper; verify against the original.\n\n" + transcript.text + "\n",
+                            to: payload.appendingPathComponent("transcript.md"))
     }
     // Export is deliberately separate from the full local working package.
     // Only explicitly approved knowledge files may cross into the ZIP.
@@ -202,7 +201,7 @@ enum VisualKnowledgeEngine {
         return archive
     }
     static func processFiles(_ files: [URL], destination: String, options: VisualOptions, whisperModel: String?,
-                             session: ProcessingSession? = nil, reuseExistingTranscript: Bool = false,
+                             session: ProcessingSession? = nil, generateMissingTranscript: Bool = true,
                              report: @escaping @Sendable (String, Double) async -> Void) async -> VisualBatchResult {
         var completed: [URL] = []
         var failures: [String] = []
@@ -219,7 +218,7 @@ enum VisualKnowledgeEngine {
             }
             do {
                 let result = try await extract(video: file, destination: destination, options: options,
-                                               whisperModel: whisperModel, session: session, reuseExistingTranscript: reuseExistingTranscript, progress: progress)
+                                               whisperModel: whisperModel, session: session, generateMissingTranscript: generateMissingTranscript, progress: progress)
                 completed.append(result)
             } catch is CancellationError { cancelled = true; break }
             catch { failures.append(file.lastPathComponent + ": " + error.localizedDescription) }
@@ -236,7 +235,7 @@ enum VisualKnowledgeEngine {
            capacity < 512 * 1024 * 1024 { throw fail("Less than 512 MB of free space remains; choose a larger destination.") }
     }
     static func extract(video: URL, destination: String, options: VisualOptions, whisperModel: String?,
-                        session: ProcessingSession? = nil, reuseExistingTranscript: Bool = false,
+                        session: ProcessingSession? = nil, generateMissingTranscript: Bool = true,
                         progress: @escaping @Sendable (String, Double) async -> Void) async throws -> URL {
         try Task.checkCancellation()
         let actualVideo = video.standardizedFileURL.resolvingSymlinksInPath()
@@ -304,9 +303,11 @@ enum VisualKnowledgeEngine {
         let copied = try copySourceFiles(video: actualVideo, payload: payload, managed: managed)
         var transcriptStatus = copied.contains("transcript.md") ? "Existing transcript copied." : "No source transcript available."
         if copied.contains("transcript-timestamped.srt") || copied.contains("captions.srt") {
-            transcriptStatus += " Existing timestamped cues included."
-        } else if reuseExistingTranscript && copied.contains("transcript.md") {
+            transcriptStatus += " Existing timestamped cues reused (no repeat transcription)."
+        } else if copied.contains("transcript.md") {
             transcriptStatus += " Existing transcript reused; timestamped cues unavailable (no repeat transcription)."
+        } else if !generateMissingTranscript {
+            transcriptStatus += " No automatic retry after acquisition; use an explicit local frame harvest to generate missing speech."
         } else if options.timestampTranscript {
             await progress("Generating timestamped transcript (local Whisper)…", 0.85)
             if let whisperModel {

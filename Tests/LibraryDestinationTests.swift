@@ -35,6 +35,8 @@ struct LibraryDestinationTests {
         precondition(try! LibraryDestination.nextTranscript(in: prepared).lastPathComponent == "transcript (3).md")
         try Data("existing".utf8).write(to: prepared.appendingPathComponent("Transcript (3).MD"))
         precondition(try! LibraryDestination.nextTranscript(in: prepared).lastPathComponent == "transcript (4).md")
+        try Data("orphaned cues".utf8).write(to: prepared.appendingPathComponent("Transcript-Timestamped (4).SRT"))
+        precondition(try! LibraryDestination.nextTranscript(in: prepared).lastPathComponent == "transcript (5).md")
         let numbered = try LibraryDestination.createNumberedDirectory(in: prepared, base: "Example")
         precondition(numbered.lastPathComponent == "Example")
         try Data("sentinel".utf8).write(to: numbered.appendingPathComponent("keep.txt"))

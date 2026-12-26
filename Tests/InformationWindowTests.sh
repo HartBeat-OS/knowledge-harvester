@@ -48,7 +48,7 @@ done
 grep -A8 -F 'if activeAction == .local {' main.swift | grep -Fq 'openInformation(.localTranscriptionHowItWorks)'
 grep -A8 -F 'if activeAction == .local {' main.swift | grep -Fq '.disabled(appBusy)'
 local_help=$(awk '/struct LocalTranscriptionHelpView: View/{f=1} /struct URLVideoHelpView: View/{f=0} f' ProcessingProgressView.swift)
-for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' '16 kHz mono WAV' 'Markdown transcript (.md)' 'MP3 (.mp3)' 'MPEG-4 (.mp4)' 'not a hard-coded format whitelist' 'Accuracy is not guaranteed' 'without overwriting'; do
+for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' '16 kHz mono WAV' 'Markdown + timestamped SRT transcripts' 'MP3 (.mp3)' 'MPEG-4 (.mp4)' 'not a hard-coded format whitelist' 'Accuracy is not guaranteed' 'without overwriting'; do
     grep -Fq "$needle" <<< "$local_help"
 done
 grep -Fq 'case .instructions, .installation, .credits:' main.swift

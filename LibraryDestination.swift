@@ -135,7 +135,10 @@ enum LibraryDestination {
             let candidate = numberedStem("transcript", n) + ".md"
             // Leave legacy numbered transcripts intact and do not reuse their ordinal.
             if n > 1 && names.contains(nameKey("transcript-local-\(n).md")) { continue }
-            if !names.contains(nameKey(candidate)) { return folder.appendingPathComponent(candidate, isDirectory: false) }
+            let timing = numberedStem("transcript-timestamped", n) + ".srt"
+            if !names.contains(nameKey(candidate)), !names.contains(nameKey(timing)) {
+                return folder.appendingPathComponent(candidate, isDirectory: false)
+            }
         }
         throw fail("Too many transcripts in this folder.")
     }

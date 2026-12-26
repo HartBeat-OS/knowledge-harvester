@@ -161,9 +161,9 @@ struct CaptureJob {
                 "\n\nCapture method: user-initiated screen recording.\n" +
                 "Microphone requested: " + (microphoneRequested ? "Yes" : "No") + "\n\n" +
                 "Transcript source: Local whisper.cpp speech recognition; machine-generated, not independently verified.\n\n## Transcript\n\n" +
-                text + "\n"
-            try markdown.write(to: folder.appendingPathComponent("transcript.md"), atomically: true, encoding: .utf8)
-            try writeStatus("TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md", file: "transcript-status.txt")
+                text.text + "\n"
+            try text.save(markdown: markdown, to: folder.appendingPathComponent("transcript.md"))
+            try writeStatus("TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt", file: "transcript-status.txt")
             return true
         } catch {
             try writeStatus("TRANSCRIPT_NOT_CREATED\n" + error.localizedDescription, file: "transcript-status.txt")

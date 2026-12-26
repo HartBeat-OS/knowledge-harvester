@@ -48,7 +48,7 @@ final class VisualKnowledgeModel: ObservableObject {
         }
         task = Task.detached(priority: .userInitiated) { [weak self] in
             let result = await VisualKnowledgeEngine.processFiles(files, destination: library, options: options,
-                                                                  whisperModel: model, session: session, reuseExistingTranscript: automatic, report: reporter)
+                                                                  whisperModel: model, session: session, generateMissingTranscript: !automatic, report: reporter)
             await self?.finish(result: result, automatic: automatic, openDestination: openDestination)
         }
     }
@@ -150,8 +150,8 @@ struct VisualKnowledgeView: View {
                     Picker("Image format", selection: $format) {
                         ForEach(VisualImageFormat.allCases) { item in Text(item.rawValue).tag(item) }
                     }.pickerStyle(.segmented)
-                    Toggle("Generate timestamped transcript if needed (Whisper)", isOn: $timestampTranscript)
-                    Text("Automatic frame harvesting reuses existing transcripts and cues. In manual mode, if a plain transcript has no timestamps, this option runs Whisper again to generate timed cues; uncheck it to reuse the plain transcript only.").font(.caption).foregroundStyle(.secondary)
+                    Toggle("Generate transcript if missing (Whisper)", isOn: $timestampTranscript)
+                    Text("Existing library transcripts and timed cues are reused. Older plain-only transcripts stay plain. A manual harvest can generate missing speech; automatic Step 3 never retries transcription.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)", isOn: $zip)
                     Text("Existing library items: a new package beside the video. Other videos: Visual Knowledge in the fixed Knowledge Library. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Open destination folder after Step 3", isOn: $openDestination)

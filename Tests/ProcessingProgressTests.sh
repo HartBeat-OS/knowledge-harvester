@@ -70,8 +70,10 @@ grep -Fq 'Original video and audio, raw SRT subtitles and internal JSON are excl
 
 grep -Fq 'onVideoReady(saved.appendingPathComponent("video.mp4"), destination, session)' main.swift
 grep -Fq 'onVideoReady(job.folder.appendingPathComponent("video.mp4"), destination, session)' main.swift
-grep -Fq 'reuseExistingTranscript: automatic' VisualKnowledgeView.swift
-grep -Fq 'reuseExistingTranscript && copied.contains("transcript.md")' VisualKnowledgeEngine.swift
+grep -Fq '} else if copied.contains("transcript.md")' VisualKnowledgeEngine.swift
+grep -Fq 'generateMissingTranscript: !automatic' VisualKnowledgeView.swift
+grep -Fq 'generateMissingTranscript: false' CreatorLibraryView.swift
+grep -Fq 'else if !generateMissingTranscript' VisualKnowledgeEngine.swift
 grep -Fq 'if mode == .video, let visualOptions, let visualDestination' CreatorLibraryView.swift
 grep -Fq 'Video retained; Step 3 failed:' CreatorLibraryView.swift
 grep -Fq '@AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false' main.swift
