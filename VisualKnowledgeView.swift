@@ -82,6 +82,7 @@ final class VisualKnowledgeModel: ObservableObject {
 
 struct VisualKnowledgeView: View {
     @ObservedObject var model: VisualKnowledgeModel
+    let stepNumber: Int
     let destination: String
     let otherBusy: Bool
     @Binding var expanded: Bool
@@ -102,7 +103,7 @@ struct VisualKnowledgeView: View {
     }
 
     var body: some View {
-        PanelDisclosure(number: 3, tint: .purple, isExpanded: $expanded) {
+        PanelDisclosure(number: stepNumber, tint: .purple, isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
@@ -151,10 +152,10 @@ struct VisualKnowledgeView: View {
                         ForEach(VisualImageFormat.allCases) { item in Text(item.rawValue).tag(item) }
                     }.pickerStyle(.segmented)
                     Toggle("Generate transcript if missing (Whisper)", isOn: $timestampTranscript)
-                    Text("Existing library transcripts and timed cues are reused. Older plain-only transcripts stay plain. A manual harvest can generate missing speech; automatic Step 3 never retries transcription.").font(.caption).foregroundStyle(.secondary)
+                    Text("Existing library transcripts and timed cues are reused. Older plain-only transcripts stay plain. A manual harvest can generate missing speech; automatic frame harvesting never retries transcription.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)", isOn: $zip)
                     Text("Existing library items: a new package beside the video. Other videos: Visual Knowledge in the fixed Knowledge Library. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
-                    Toggle("Open destination folder after Step 3", isOn: $openDestination)
+                    Toggle("Open destination folder after Step \(stepNumber)", isOn: $openDestination)
                         .help("Open the completed media folder or knowledge package in Finder after harvesting; Batch Mode opens its library only when finished.")
                 }.disabled(otherBusy || model.busy)
                 if model.busy {

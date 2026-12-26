@@ -119,7 +119,10 @@ grep -Fq 'pendingCaptureFallbackURL = failedURL' main.swift
 grep -A3 -F 'func download(onVideoReady:' main.swift | grep -Fq 'pendingCaptureFallbackURL = nil' 
 grep -Fq 'PanelDisclosure(number: 2, tint: .green, isExpanded: $batch.expanded)' CreatorLibraryView.swift
 grep -Fq 'PanelDisclosure(tint: .green, isExpanded: $batch.previewExpanded)' CreatorLibraryView.swift
-grep -Fq 'PanelDisclosure(number: 3, tint: .purple, isExpanded: $expanded)' VisualKnowledgeView.swift
+grep -Fq 'stepNumber: activeAction.visualExtractionStepNumber(batchMode: presentation.batchMode)' main.swift
+grep -Fq 'PanelDisclosure(number: stepNumber, tint: .purple, isExpanded: $expanded)' VisualKnowledgeView.swift
+grep -Fq 'let stepNumber: Int' VisualKnowledgeView.swift
+grep -Fq '!batchMode && self == .localVisual ? 2 : 3' CompactActionPolicy.swift
 grep -Fq 'PanelDisclosure(tint: .orange, isExpanded: $presentation.donationExpanded)' main.swift
 ! grep -Fq 'PanelDisclosure(number: 4' main.swift
 grep -Fq 'if showsVisualExtraction || visualKnowledge.busy' main.swift

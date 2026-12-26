@@ -2101,7 +2101,7 @@ struct ContentView: View {
                 actions
             }
             if showsVisualExtraction || visualKnowledge.busy {
-                VisualKnowledgeView(model: visualKnowledge, destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, allowsManualSelection: presentation.batchMode || activeAction == .localVisual, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
+                VisualKnowledgeView(model: visualKnowledge, stepNumber: activeAction.visualExtractionStepNumber(batchMode: presentation.batchMode), destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, allowsManualSelection: presentation.batchMode || activeAction == .localVisual, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
             }
             if !presentation.batchMode && (!model.status.isEmpty || (model.busy && model.processing == nil)) {
                 HStack(alignment: .top, spacing: 6) {

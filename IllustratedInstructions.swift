@@ -217,7 +217,7 @@ struct IllustratedGuidePanel: View {
                         file("hashtags.txt", 3, "number", .green)
                         file("source-url.txt", 3, "link", .teal)
                         file("metadata.json", 3, "doc.badge.gearshape", .secondary)
-                        folder("AI Knowledge Package", 3, detail: "If Step 3 is run")
+                        folder("AI Knowledge Package", 3, detail: "If frame harvesting is run")
                     }
                 }
                 folder("Video Title", 1, detail: "Single URL download; duplicate titles use (2), (3), …")
@@ -308,7 +308,7 @@ struct IllustratedGuidePanel: View {
 
     private var package: some View {
         VStack(spacing: 8) {
-            GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester, or enable automatic Step 3 in the green URL video harvesting panel, inside the red Screen capture setup panel, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
+            GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester (Step 2), or enable automatic Step 3 in the green URL video harvesting panel, inside the red Screen capture setup panel, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
             GuideArrow()
             LazyVGrid(columns: tiles, spacing: 8) {
                 GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Collect stable visual changes, interval frames, or both. Number and timestamp the snapshots.", tint: .purple)
@@ -321,7 +321,7 @@ struct IllustratedGuidePanel: View {
             }
             caption("No MP3, MP4, raw JSON or SRT in the ZIP. Contents are verified before saving; available text differs by source.")
             GuideArrow()
-            GuideTile(icon: "checkmark.shield", title: "Review, then use with your AI", detail: "Open the completed folder automatically using the remembered Step 3 checkbox, or use Show Packages. Unzip if needed. Give supported files to your chosen AI tool, ask it to cite source and timestamps, and verify findings against the original. Nothing is uploaded automatically.", tint: .green)
+            GuideTile(icon: "checkmark.shield", title: "Review, then use with your AI", detail: "Open the completed folder automatically using the remembered destination-folder checkbox, or use Show Packages. Unzip if needed. Give supported files to your chosen AI tool, ask it to cite source and timestamps, and verify findings against the original. Nothing is uploaded automatically.", tint: .green)
         }
     }
 

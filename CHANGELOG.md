@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10894)
+# v1.8.4 RC9 — development candidate (build 10895)
+
+- RC9 build 10895: contextual purple Frame Harvester numbering. Direct Local Video displays Step 2 after Destination Parent Folder; URL, Screen Capture and video-output Batch Mode retain Step 3. The Finder checkbox follows the displayed step; preferences, capture, recognition and packaging are unchanged.
 
 - RC9 build 10894: group Screen Shot in a fixed pink numbered Step 2 Screen shot setup panel with “Click the button below to take a screenshot.” above the action while idle, Change and How It Works inside. Remove obsolete standalone Step 2 caption implementation; no change to direct Local Video, screenshot capture or clipboard behavior.
 - RC9 build 10893: group Podcast/Radio/System Audio Capture + Transcript in a fixed orange numbered Step 2 System audio capture setup panel with “Click the button below to start audio capturing.” above the action while idle, Change and How It Works inside. Hide instruction during recording or busy; Stop stays visible. No duplicate caption or automatic Step 3 option.

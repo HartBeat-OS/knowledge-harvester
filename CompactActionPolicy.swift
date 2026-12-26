@@ -10,6 +10,10 @@ enum KnowledgeAction: String, CaseIterable, Identifiable {
     func showsVisualExtraction(automatic: Bool) -> Bool {
         self == .localVisual || (supportsAutomaticVisualExtraction && automatic)
     }
+    // Only a direct local-video workflow skips acquisition; Batch Mode still has Step 2.
+    func visualExtractionStepNumber(batchMode: Bool) -> Int {
+        !batchMode && self == .localVisual ? 2 : 3
+    }
     var supportsAutomaticVisualExtraction: Bool { self == .download || self == .video }
     static let automaticVisualKey = "ivkeAutomaticAfterVideo"
     static func automaticVisualEnabled(in defaults: UserDefaults = .standard) -> Bool {
