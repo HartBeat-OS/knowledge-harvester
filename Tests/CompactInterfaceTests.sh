@@ -440,3 +440,7 @@ echo 'Screenshot output-format and local intelligent background-mode wiring chec
 # Explicit microphone access only in the opt-in recording path. OS/file-picker prompts remain a GUI test.
 test "$(grep -l 'AVCaptureDevice.requestAccess(for: .audio)' ./*.swift | wc -l | tr -d ' ')" = 1
 grep -Fq 'if options.includesMicrophone { try await authorizeMicrophone() }' Capture.swift
+
+# Both the batch and per-video extraction APIs must declare the manual/automatic route.
+grep -Fq 'automatic: Bool = false, supplied: LocalSourceAttribution = .init(),' VisualKnowledgeEngine.swift
+grep -Fq 'automatic: automatic, supplied: attributions[file] ?? .init(), progress: progress)' VisualKnowledgeEngine.swift

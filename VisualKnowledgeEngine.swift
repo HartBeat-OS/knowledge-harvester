@@ -255,6 +255,7 @@ enum VisualKnowledgeEngine {
     }
     static func extract(video: URL, destination: String, options: VisualOptions, whisperModel: String?,
                         session: ProcessingSession? = nil, generateMissingTranscript: Bool = true,
+                        automatic: Bool = false, supplied: LocalSourceAttribution = .init(),
                         progress: @escaping @Sendable (String, Double) async -> Void) async throws -> URL {
         try Task.checkCancellation()
         let actualVideo = video.standardizedFileURL.resolvingSymlinksInPath()
