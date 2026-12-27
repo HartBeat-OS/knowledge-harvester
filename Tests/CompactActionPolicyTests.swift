@@ -33,6 +33,13 @@ struct CompactActionPolicyTests {
         precondition(KnowledgeAction.restored(from: defaults) == .download)
         defaults.set("invalid", forKey: KnowledgeAction.preferenceKey)
         precondition(KnowledgeAction.restored(from: defaults) == .download)
+        for invalid in ["", "   ", "https://", "www.youtube.com", "http://youtube.com/watch?v=example", "https://user@youtube.com/watch?v=example", "https://user:pass@youtube.com/watch?v=example", "file:///tmp/movie.mp4"] {
+            precondition(!DirectDownloadActionPolicy.validURL(invalid), "Invalid URL must only guide entry: \(invalid)")
+        }
+        for valid in ["https://www.youtube.com/watch?v=example", "  https://youtu.be/example  "] {
+            precondition(DirectDownloadActionPolicy.validURL(valid))
+        }
+        print("URL input policy passed (empty, incomplete, HTTP, credential-bearing, file and valid HTTPS URLs).")
         print("Compact action preference tests passed (default, all six selections, conditional visibility, contextual frame step numbering, default-off automatic preference, legacy Whisper and invalid preference fallback).")
     }
 }

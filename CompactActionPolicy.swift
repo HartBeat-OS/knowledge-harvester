@@ -1,5 +1,16 @@
 import Foundation
 
+// The idle action either guides URL entry or starts the existing validated
+// download workflow. It never treats an invalid URL as permission to harvest.
+enum DirectDownloadActionPolicy {
+    static func validURL(_ text: String) -> Bool {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return false }
+        return true
+    }
+}
+
 enum KnowledgeAction: String, CaseIterable, Identifiable {
     case download, video, local, audio, screenshot, localVisual
     var showsDirectDownloadSetup: Bool { self == .download }

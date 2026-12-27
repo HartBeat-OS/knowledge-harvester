@@ -484,7 +484,9 @@ grep -Fq 'Label("How It Works", systemImage: "info.circle")' <<< "$mode_action"
 ! grep -Eq 'menuExpanded|Change Mode|KnowledgeAction.allCases' <<< "$mode_action"
 mode_panels=$(awk '/private var actions: some View/{f=1} /private var donation: some View/{f=0} f' main.swift)
 ! grep -Eq 'menuExpanded|modeChoices|KnowledgeAction.allCases' <<< "$mode_panels"
-grep -Fq '@Published var batchMode = false { didSet { if batchMode != oldValue { menuExpanded = false } } }' main.swift
+grep -Fq '@Published var batchMode = false {' main.swift
+grep -Fq 'if batchMode != oldValue {' main.swift
+grep -Fq 'pendingURLFieldFocus = false' main.swift
 echo 'Global header Change Mode, six existing choices, selection-only route, disabled state, and full-width contextual actions passed.'
 
 # URL mode has one shared lime color family across choice, active action, and both panels.
@@ -494,8 +496,20 @@ grep -Fq '.background(HarvesterBrand.urlVideoTint.opacity(0.21))' <<< "$url_acti
 grep -Fq '.fill(HarvesterBrand.urlVideoTint.opacity(0.07))' <<< "$url_action"
 ! grep -Fq 'Color.green' <<< "$url_action"
 grep -Fq 'tint: HarvesterBrand.urlVideoTint' IllustratedInstructions.swift
-grep -Fq 'return appBusy || (activeAction == .download && !validDownloadURL)' main.swift
-grep -Fq 'if validDownloadURL { model.download(onVideoReady: automaticHandler()) }' main.swift
+disabled_policy=$(awk '/private var activeDisabled: Bool/{f=1} /private func label\(/{f=0} f' main.swift)
+grep -Fq 'return appBusy' <<< "$disabled_policy"
+grep -Fq 'if model.isCapturing || model.isCapturingSystemAudio { return false }' <<< "$disabled_policy"
+! grep -Fq 'validDownloadURL' <<< "$disabled_policy"
+execution=$(awk '/private func executeSelected\(/{f=1} /private func platformName\(/{f=0} f' main.swift)
+grep -Fq 'guard !appBusy else { return }' <<< "$execution"
+grep -Fq 'guard validDownloadURL else {' <<< "$execution"
+grep -Fq 'presentation.setupExpanded = true' <<< "$execution"
+grep -Fq 'presentation.pendingURLFieldFocus = true' <<< "$execution"
+grep -Fq 'model.download(onVideoReady: automaticHandler())' <<< "$execution"
+grep -Fq '@FocusState private var urlFieldFocused: Bool' main.swift
+grep -Fq '.focused($urlFieldFocused)' main.swift
+grep -Fq '.onAppear { focusDownloadURLIfRequested() }' main.swift
+grep -Fq 'DirectDownloadActionPolicy.validURL(model.url)' main.swift
 grep -Fq '}.buttonStyle(style(activeAction)).disabled(activeDisabled)' main.swift
 grep -Fq '}.buttonStyle(style(action))' main.swift
-echo 'Shared URL lime palette, unchanged enabled/disabled and hover, URL validation, and separate Batch colors passed.'
+echo 'Shared URL lime palette, idle hover, guarded URL entry focus, real busy/stop state and separate Batch colors passed.'

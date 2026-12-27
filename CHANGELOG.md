@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10902)
+# v1.8.4 RC9 — development candidate (build 10903)
+
+- RC9 build 10903: match the idle URL Video action and Change Mode choice in both normal bright lime and darker hover, even without a valid URL. Clicking with a missing or invalid HTTPS URL opens Step 2 and focuses the URL field, without initiating a harvest. Valid URLs pass through the existing guarded download workflow. Preserve busy disabled styling, capture Stop actions, the shared panels and all other modes.
 
 - RC9 build 10902: unify URL Video’s Change Mode choice, Direct download setup, URL video harvesting panel and enabled action in the existing lime-green color family. Derive panel background/header/border tints and chooser/action fill from one RGB source; preserve hover, readable labels and muted disabled state until a valid HTTPS URL is entered. Other mode colors, green Creator Library and all action, URL validation and harvesting behaviors unchanged.
 

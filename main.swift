@@ -1533,7 +1533,15 @@ final class CompactPresentation: ObservableObject {
     @Published var menuExpanded = false
     @Published var donationExpanded = false
     @Published var visualExpanded = false
-    @Published var batchMode = false { didSet { if batchMode != oldValue { menuExpanded = false } } }
+    @Published var pendingURLFieldFocus = false
+    @Published var batchMode = false {
+        didSet {
+            if batchMode != oldValue {
+                menuExpanded = false
+                pendingURLFieldFocus = false
+            }
+        }
+    }
     @Published var panel: MainPanel?
     var pendingInformationPage: HelpPage?
     @Published var pendingWhisperWindow = false
@@ -1547,6 +1555,7 @@ final class CompactPresentation: ObservableObject {
 
     // Selection is deliberately separate from execution.
     func choose(_ action: KnowledgeAction) {
+        pendingURLFieldFocus = false
         selected = action
         action.remember()
         setupExpanded = action.showsDirectDownloadSetup
@@ -1567,6 +1576,7 @@ struct ContentView: View {
     @StateObject private var creatorLibrary = CreatorLibraryModel()
     @StateObject private var visualKnowledge = VisualKnowledgeModel()
     @AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false
+    @FocusState private var urlFieldFocused: Bool
     private var showsVisualExtraction: Bool {
         presentation.batchMode ? creatorLibrary.format == .video && creatorLibrary.platform.supported : activeAction.showsVisualExtraction(automatic: autoVisual)
     }
@@ -1594,15 +1604,12 @@ struct ContentView: View {
     }
 
     private var validDownloadURL: Bool {
-        guard let url = URL(string: model.url.trimmingCharacters(in: .whitespacesAndNewlines)),
-              url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
-              url.user == nil, url.password == nil else { return false }
-        return true
+        DirectDownloadActionPolicy.validURL(model.url)
     }
 
     private var activeDisabled: Bool {
         if model.isCapturing || model.isCapturingSystemAudio { return false }
-        return appBusy || (activeAction == .download && !validDownloadURL)
+        return appBusy
     }
 
     private func label(_ action: KnowledgeAction, recording: Bool = false) -> String {
@@ -1662,6 +1669,17 @@ struct ContentView: View {
         informationWindows.show(page)
     }
 
+    private func focusDownloadURLIfRequested() {
+        // Defer until the expanded panel's text field is mounted.
+        DispatchQueue.main.async {
+            guard presentation.pendingURLFieldFocus else { return }
+            presentation.pendingURLFieldFocus = false
+            guard !appBusy, !presentation.batchMode, presentation.selected == .download,
+                  presentation.setupExpanded else { return }
+            urlFieldFocused = true
+        }
+    }
+
     private func executeSelected() {
         // A live recording always exposes and invokes its own stop action,
         // regardless of the user's stored selection.
@@ -1671,7 +1689,15 @@ struct ContentView: View {
         closeAuxiliaryWindows()
         presentation.menuExpanded = false
         switch presentation.selected {
-        case .download: if validDownloadURL { model.download(onVideoReady: automaticHandler()) }
+        case .download:
+            guard validDownloadURL else {
+                presentation.setupExpanded = true
+                presentation.pendingURLFieldFocus = true
+                return
+            }
+            presentation.pendingURLFieldFocus = false
+            urlFieldFocused = false
+            model.download(onVideoReady: automaticHandler())
         case .video: model.beginScreenCapture(onVideoReady: automaticHandler())
         case .local: model.transcriptOnly()
         case .audio: model.beginSystemAudioCapture()
@@ -1824,6 +1850,11 @@ struct ContentView: View {
                     Text("Video URL").font(.caption).foregroundStyle(.secondary)
                     HStack {
                         TextField("https://...", text: $model.url).textFieldStyle(.roundedBorder)
+                            .focused($urlFieldFocused)
+                            .onAppear { focusDownloadURLIfRequested() }
+                            .onReceive(presentation.$pendingURLFieldFocus) { requested in
+                                if requested { focusDownloadURLIfRequested() }
+                            }
                         Button(model.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Paste" : "Clear") { model.pasteOrClearURL() }
                             .buttonStyle(UtilityHoverButtonStyle())
                     }
@@ -1885,6 +1916,8 @@ struct ContentView: View {
                         .multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(style(activeAction)).disabled(activeDisabled)
+                .accessibilityHint(activeAction == .download && !validDownloadURL
+                    ? "Opens the video URL field in Step 2. Enter a valid HTTPS URL." : "")
             if activeAction == .download {
                 HStack {
                     Spacer()
