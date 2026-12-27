@@ -60,7 +60,7 @@ final class MainWindowFitMeasurement: NSView {
     }
 
     override func setFrameSize(_ newSize: NSSize) {
-        let changed = frame.size != newSize
+        let changed = frame.size.width != newSize.width || frame.size.height != newSize.height
         super.setFrameSize(newSize)
         if changed && intent.ready { scheduleFit() }
     }
@@ -95,17 +95,17 @@ final class MainWindowFitMeasurement: NSView {
 
     @objc private func applyFit() {
         guard intent.ready, let window, let screen = window.screen,
-              window.isVisible, window.attachedSheet == nil, bounds.height > 0 else { return }
+              window.isVisible, window.attachedSheet == nil, bounds.size.height > 0 else { return }
         // Never fight user resizing, minimization, or native full-screen controls.
         guard !window.inLiveResize, !window.isMiniaturized,
               !window.styleMask.contains(.fullScreen) else { cancelFit(); return }
         cancelFit() // consume the request before changing the frame
         let current = window.frame
-        let chrome = max(0, current.height - window.contentRect(forFrameRect: current).height)
+        let chrome = max(0, current.size.height - window.contentRect(forFrameRect: current).size.height)
         let minimumHeight = max(window.minSize.height,
                                 max(window.contentMinSize.height, MainWindowFitPolicy.minimumContentHeight) + chrome)
         guard let target = MainWindowFitPolicy.targetFrame(current: current, visible: screen.visibleFrame,
-                                                           contentHeight: bounds.height, chromeHeight: chrome,
+                                                           contentHeight: bounds.size.height, chromeHeight: chrome,
                                                            minimumFrameHeight: minimumHeight) else { return }
         window.setFrame(target, display: true, animate: !reduceMotion)
     }

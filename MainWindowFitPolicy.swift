@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 enum MainWindowFitPolicy {
     static let preferenceKey = "hartbeatAutomaticallyResizeWindowToFitContent"
@@ -14,11 +15,16 @@ enum MainWindowFitPolicy {
                             chromeHeight: CGFloat, minimumFrameHeight: CGFloat) -> CGRect? {
         guard contentHeight.isFinite, contentHeight > 0, chromeHeight.isFinite,
               chromeHeight >= 0, minimumFrameHeight.isFinite,
-              minimumFrameHeight > 0, visible.height >= minimumFrameHeight else { return nil }
-        let height = min(visible.height, max(minimumFrameHeight, ceil(contentHeight + chromeHeight)))
-        let top = min(visible.maxY, max(visible.minY + height, current.maxY))
-        guard abs(height - current.height) >= 1 || abs(top - current.maxY) >= 1 else { return nil }
-        return CGRect(x: current.minX, y: top - height, width: current.width, height: height)
+              minimumFrameHeight > 0, visible.size.height >= minimumFrameHeight else { return nil }
+        // Use C-imported rectangle fields and initializers, matching the existing
+        // WhisperWindowLayout policy for standalone Command Line Tools SDKs.
+        let height = min(visible.size.height, max(minimumFrameHeight, (contentHeight + chromeHeight).rounded(.up)))
+        let currentTop = current.origin.y + current.size.height
+        let visibleTop = visible.origin.y + visible.size.height
+        let top = min(visibleTop, max(visible.origin.y + height, currentTop))
+        guard abs(height - current.size.height) >= 1 || abs(top - currentTop) >= 1 else { return nil }
+        return CGRect(origin: CGPoint(x: current.origin.x, y: top - height),
+                      size: CGSize(width: current.size.width, height: height))
     }
 }
 
