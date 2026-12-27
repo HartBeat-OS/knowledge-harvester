@@ -308,7 +308,15 @@ grep -Fq '.windowResizability(.contentMinSize)' main.swift
 if grep -Eq 'CompactHeightKey|measuredHeight|\.windowResizability\(\.contentSize\)|\.frame\(width: 560, height:' main.swift; then
     echo 'Content-driven fixed main window sizing remains.' >&2; exit 1
 fi
-echo 'Native resizable main window and vertical scrolling source checks passed.' 
+grep -Fq 'Toggle("Automatically Resize Window to Fit Content", isOn: $appearance.automaticallyResizeWindow)' main.swift
+grep -Fq 'MainWindowFitPolicy.enabled()' main.swift
+grep -Fq 'MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,' <<< "$main_window"
+grep -Fq 'suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||' <<< "$main_window"
+grep -Fq 'window.setFrame(target, display: true, animate: !reduceMotion)' MainWindowFitView.swift
+grep -Fq 'NSWindow.willStartLiveResizeNotification' MainWindowFitView.swift
+grep -Fq 'guard !window.inLiveResize, !window.isMiniaturized,' MainWindowFitView.swift
+grep -Fq 'screen.visibleFrame' MainWindowFitView.swift
+echo 'Native resizable main window, optional bounded height fit and vertical scrolling source checks passed.' 
 test -s Resources/HartBeatOS-KnowledgeMultitool.png
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' build-mac.sh
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' install-mac.sh

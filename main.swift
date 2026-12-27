@@ -997,6 +997,9 @@ final class VideoModel: ObservableObject {
 // Logo artwork remains separately owned and is not granted under the MIT code license.
 @MainActor
 final class DownloaderAppearance: ObservableObject {
+    @Published var automaticallyResizeWindow = MainWindowFitPolicy.enabled() {
+        didSet { UserDefaults.standard.set(automaticallyResizeWindow, forKey: MainWindowFitPolicy.preferenceKey) }
+    }
     @Published var choice: String {
         didSet {
             UserDefaults.standard.set(choice, forKey: "hartbeatVideoAppearance")
@@ -1350,6 +1353,13 @@ struct DownloaderSettingsView: View {
                 Text("Light").tag("Light")
                 Text("Dark").tag("Dark")
             }.pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 5) {
+                Toggle("Automatically Resize Window to Fit Content", isOn: $appearance.automaticallyResizeWindow)
+                    .toggleStyle(.checkbox)
+                Text("Adjusts height when you change modes or expand or collapse sections. Manual resizing and scrolling are always available.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Label("Local Whisper", systemImage: "waveform").font(.headline)
@@ -1577,6 +1587,18 @@ struct ContentView: View {
     @StateObject private var visualKnowledge = VisualKnowledgeModel()
     @AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false
     @FocusState private var urlFieldFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("ivkeMode") private var visualFitMode: VisualMode = VisualOptions.defaultMode
+
+    private var windowFitLayout: MainWindowFitLayout {
+        MainWindowFitLayout(action: activeAction,
+                            sections: [presentation.batchMode, presentation.destinationExpanded,
+                                       presentation.setupExpanded, presentation.menuExpanded, presentation.donationExpanded,
+                                       showsVisualExtraction, presentation.visualExpanded, visualKnowledge.attributionExpanded,
+                                       creatorLibrary.expanded, creatorLibrary.previewExpanded],
+                            visualMode: visualFitMode, batchPlatform: creatorLibrary.platform, batchOutput: creatorLibrary.format,
+                            hasBatchPreview: creatorLibrary.scan != nil, selectedVideos: visualKnowledge.inputs.count)
+    }
     private var showsVisualExtraction: Bool {
         presentation.batchMode ? creatorLibrary.format == .video && creatorLibrary.platform.supported : activeAction.showsVisualExtraction(automatic: autoVisual)
     }
@@ -2212,6 +2234,10 @@ struct ContentView: View {
     var body: some View {
         ScrollView(.vertical) {
             content.frame(maxWidth: .infinity, alignment: .leading)
+                .background(MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,
+                                               suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||
+                                                   presentation.panel != nil || presentation.pendingWhisperWindow,
+                                               layout: windowFitLayout, reduceMotion: reduceMotion))
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let session = processingSession {
@@ -2220,8 +2246,8 @@ struct ContentView: View {
                     .background(.regularMaterial)
             }
         }
-        // A readable minimum, not a content-driven fixed size. The native window
-        // controls its own size; scrolling remains available at any viewport height.
+        // A readable minimum, never a fixed content size. The optional height-fit
+        // request does not constrain native sizing or vertical scrolling.
         .frame(minWidth: 560, maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
         // Modeless information windows must never get in the way of capture
         // or other busy workflows. Close them before presenting a modal panel.

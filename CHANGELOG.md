@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10903)
+# v1.8.4 RC9 — development candidate (build 10904)
+
+- RC9 build 10904: add default-on, remembered Settings preference “Automatically Resize Window to Fit Content.” Fit only the main window height on mode/section/layout changes, retaining width and top edge where possible and constraining height to the active display’s visible area. Uncheck to preserve the user-selected size. Manual sizing, native window controls and vertical scrolling remain available in both states; manual live resizing cancels pending fits. Suspend fitting during capture, processing and settings/model-manager activity; respect Reduce Motion. No changes to acquisition, package routing, permissions or dependencies.
 
 - RC9 build 10903: match the idle URL Video action and Change Mode choice in both normal bright lime and darker hover, even without a valid URL. Clicking with a missing or invalid HTTPS URL opens Step 2 and focuses the URL field, without initiating a harvest. Valid URLs pass through the existing guarded download workflow. Preserve busy disabled styling, capture Stop actions, the shared panels and all other modes.
 
