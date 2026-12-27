@@ -1,5 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10898)
+# v1.8.4 RC9 — development candidate (build 10899)
 
+- RC9 build 10899: separate numbered Local Media and Intelligent Video Frame Harvester folders for manual jobs, independent of source location; automatic frame packages remain beside the acquisition. Retain known attribution, accept optional explicitly entered source metadata for external media, and reuse paired Local Media transcripts by exact media SHA-256 association. Preserve prior outputs and the knowledge-only ZIP allowlist.
 - RC9 build 10898: native resizable main window with vertical scrolling and pinned processing progress; replace fixed width, measured height and 650-point cap with a 560 × 540-point default and 560 × 320-point minimum, no app-imposed maximum. Mode/disclosure changes no longer force a window size. No harvesting or permissions changes.
 
 - RC9 build 10897: unify URL Video and Screen Capture automatic frame harvesting checkbox wording as “Automatically Run Step 3 Harvesting Frames from Video”. Shared preference, conditional Step 3 and Batch Mode wording/behavior unchanged.

@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 @MainActor
 final class VisualKnowledgeModel: ObservableObject {
     @Published var inputs: [URL] = []
+    @Published var attributions: [URL: LocalSourceAttribution] = [:]
+    @Published var externalInputs: [URL] = []
+    @Published var attributionExpanded = false
     @Published var busy = false { didSet { if !busy { processing = nil } } }
     @Published private(set) var processing: ProcessingSession?
     @Published var status = "Choose existing video files to begin."
@@ -22,12 +25,16 @@ final class VisualKnowledgeModel: ObservableObject {
         guard panel.runModal() == .OK else { return }
         guard panel.urls.count <= VisualPolicy.maxInputs else { status = "Select at most 20 videos per run."; return }
         inputs = panel.urls
+        externalInputs = inputs.filter { LocalMediaOrigin.inspect($0).associatedFolder == nil }
+        attributions = [:]
         results = []
         status = ""
     }
     func startAutomatic(video: URL, destination: String, options: VisualOptions, openDestination: Bool, session: ProcessingSession) {
         guard !busy else { return }
         inputs = [video]
+        externalInputs = []
+        attributions = [:]
         results = []
         start(destination: destination, options: options, openDestination: openDestination, existingSession: session, automatic: true)
     }
@@ -38,6 +45,8 @@ final class VisualKnowledgeModel: ObservableObject {
         do { library = try LibraryDestination.prepare(path: destination).path }
         catch { status = "Library unavailable: " + error.localizedDescription; return }
         let files = inputs
+        let references = automatic ? [:] : attributions
+        guard references.values.allSatisfy(\.valid) else { status = "Enter valid source names and HTTP(S) URLs, or leave them blank."; return }
         let model = options.timestampTranscript ? VideoModel.localWhisperModel() : nil
         busy = true; results = []
         status = "Preparing video frame harvesting…"
@@ -48,7 +57,7 @@ final class VisualKnowledgeModel: ObservableObject {
         }
         task = Task.detached(priority: .userInitiated) { [weak self] in
             let result = await VisualKnowledgeEngine.processFiles(files, destination: library, options: options,
-                                                                  whisperModel: model, session: session, generateMissingTranscript: !automatic, report: reporter)
+                                                                  whisperModel: model, session: session, generateMissingTranscript: !automatic, automatic: automatic, attributions: references, report: reporter)
             await self?.finish(result: result, automatic: automatic, openDestination: openDestination)
         }
     }
@@ -133,6 +142,35 @@ struct VisualKnowledgeView: View {
                             }
                         }
                     }
+                    if allowsManualSelection && !model.externalInputs.isEmpty {
+                        Button {
+                            model.attributionExpanded.toggle()
+                        } label: {
+                            Label("Source attribution (optional)", systemImage: model.attributionExpanded ? "chevron.down" : "chevron.right")
+                        }.buttonStyle(.plain)
+                        if model.attributionExpanded {
+                            ForEach(model.externalInputs, id: \.self) { file in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(file.lastPathComponent).font(.caption).lineLimit(1)
+                                    TextField("Source Platform or name (Local / Unknown)", text: Binding(
+                                        get: { model.attributions[file]?.label ?? "" },
+                                        set: { value in
+                                            var source = model.attributions[file] ?? .init()
+                                            source.label = value
+                                            model.attributions[file] = source
+                                        }))
+                                    TextField("Original Source URL (optional)", text: Binding(
+                                        get: { model.attributions[file]?.reference ?? "" },
+                                        set: { value in
+                                            var source = model.attributions[file] ?? .init()
+                                            source.reference = value
+                                            model.attributions[file] = source
+                                        }))
+                                }.padding(.vertical, 3)
+                            }
+                            Text("Blank fields mean Local / Unknown. A recognized URL host identifies the platform; no URL is downloaded.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     Picker("Mode", selection: $mode) {
                         ForEach(VisualMode.allCases) { item in Text(item.rawValue).tag(item) }
                     }
@@ -154,7 +192,7 @@ struct VisualKnowledgeView: View {
                     Toggle("Generate transcript if missing (Whisper)", isOn: $timestampTranscript)
                     Text("Existing library transcripts and timed cues are reused. Older plain-only transcripts stay plain. A manual harvest can generate missing speech; automatic frame harvesting never retries transcription.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)", isOn: $zip)
-                    Text("Existing library items: a new package beside the video. Other videos: Visual Knowledge in the fixed Knowledge Library. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
+                    Text("Manual harvests use the Intelligent Video Frame Harvester folder. Automatic harvests stay beside the acquired video. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Open destination folder after Step \(stepNumber)", isOn: $openDestination)
                         .help("Open the completed media folder or knowledge package in Finder after harvesting; Batch Mode opens its library only when finished.")
                 }.disabled(otherBusy || model.busy)

@@ -170,7 +170,7 @@ struct IllustratedGuidePanel: View {
             LazyVGrid(columns: tiles, spacing: 8) {
                 GuideTile(icon: "arrow.down.circle", title: "URL download", detail: "One supported URL → Video, audio and transcript when available.", tint: .green)
                 GuideTile(icon: "record.circle", title: "Screen recording", detail: "Region, display or window → video, audio and transcript. Pulsing red dot and elapsed time confirm active recording.", tint: .red)
-                GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown transcript.", tint: .blue)
+                GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown + timed transcript.", tint: .blue)
                 GuideTile(icon: "waveform", title: "System audio", detail: "Supported playback → audio, optional speech transcript.", tint: .orange)
                 GuideTile(icon: "camera", title: "Screen Shot", detail: "Full screen or region → PNG, JPG and/or transparent PNG (Graphics or Photos); optional original or transparent PNG clipboard copy.", tint: .pink)
                 GuideTile(icon: "books.vertical", title: "Creator Library", detail: "Batch Mode → YouTube/TikTok libraries or local folder transcription.", tint: .green)
@@ -259,11 +259,11 @@ struct IllustratedGuidePanel: View {
                 file("Screenshot_…-BG-Transparent.png", 0, "photo", .pink)
                 caption("Only the checked formats are saved, if successful. The stem contains the capture date and time; repeated names use (2), (3), and so on. All selected formats share that stem.")
             }
-            GuideFolder("Local Media", detail: "Single-file transcription for media outside the library") {
+            GuideFolder("Local Media", detail: "Single-file transcription, any source location") {
                 folder("Media filename", 0)
                 file("transcript.md", 1)
                 file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
-                caption("For media already in the library, new matched Markdown/SRT pairs are saved alongside the source, with matching (2), (3), and later suffixes. Repeated external media creates Media filename (2), etc.")
+                caption("Every explicit local job gets its own Media title folder, numbered on collision, with matched transcripts, status and local-only association receipt. Original files stay unchanged.")
             }
             GuideFolder("Local", detail: "Batch transcribe an existing local folder") {
                 folder("Input folder name", 0)
@@ -274,14 +274,14 @@ struct IllustratedGuidePanel: View {
                 file("transcript-timestamped.srt", 2, detail: "Matching timed cues when available")
                 file("metadata.json", 2, "doc.badge.gearshape", .secondary)
             }
-            GuideFolder("Visual Knowledge", detail: "Harvested frames from an external local video") {
+            GuideFolder("Intelligent Video Frame Harvester", detail: "Manual frame harvests from any local video") {
                 folder("Video filename", 0)
                 file("knowledge-package.md", 1)
                 file("snapshot-index.json", 1, "doc.badge.gearshape", .secondary)
                 folder("Snapshots", 1)
                 file("0001_00-00-00-000.jpg", 2, "photo", .purple)
                 file("AI-Knowledge-Feed-Package.zip", 1, "archivebox", .orange, detail: "If ZIP requested")
-                caption("For an existing library video.mp4, the AI Knowledge Package folder sits next to that video instead.")
+                caption("Automatic URL or capture packages stay next to the acquired video. Manual jobs use this dedicated section, preserving known source attribution.")
             }
         }
     }

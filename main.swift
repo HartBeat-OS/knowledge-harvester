@@ -91,6 +91,34 @@ final class VideoModel: ObservableObject {
         picker.directoryURL = URL(fileURLWithPath: folder)
         picker.prompt = "Transcribe Media"
         guard picker.runModal() == .OK, let media = picker.url else { return }
+        let origin = LocalMediaOrigin.inspect(media)
+        var supplied = LocalSourceAttribution()
+        if origin.associatedFolder == nil {
+            let alert = NSAlert()
+            alert.messageText = "Local media source (optional)"
+            alert.informativeText = "Identify the selected file's original source, or leave both fields blank. The source URL is saved as attribution only, not downloaded."
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 102))
+            let label = NSTextField(labelWithString: "Source Platform or name")
+            label.frame = NSRect(x: 0, y: 84, width: 400, height: 18)
+            let source = NSComboBox(frame: NSRect(x: 0, y: 54, width: 400, height: 25))
+            source.isEditable = true
+            source.addItems(withObjectValues: CaptureSource.suggestions)
+            source.placeholderString = "Local / Unknown"
+            let urlLabel = NSTextField(labelWithString: "Original Source URL (optional)")
+            urlLabel.frame = NSRect(x: 0, y: 28, width: 400, height: 18)
+            let reference = NSTextField(string: "")
+            reference.placeholderString = "https://..."
+            reference.frame = NSRect(x: 0, y: 0, width: 400, height: 24)
+            for control in [label, source, urlLabel, reference] as [NSView] { view.addSubview(control) }
+            alert.accessoryView = view
+            alert.addButton(withTitle: "Generate Transcript")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            supplied = LocalSourceAttribution(label: source.stringValue, reference: reference.stringValue)
+        }
+        let attribution: LocalSourceAttribution
+        do { attribution = try origin.resolved(supplied) }
+        catch { status = error.localizedDescription; return }
         guard let destination = preparedLibrary() else { return }
         busy = true
         status = "Transcribing existing media locally (no video download)..."
@@ -102,24 +130,35 @@ final class VideoModel: ObservableObject {
                 guard let ffmpeg = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].first(where: { fm.isExecutableFile(atPath: $0) }) else {
                     throw NSError(domain: "HartBeatDownloader", code: 2, userInfo: [NSLocalizedDescriptionKey: "FFmpeg missing."])
                 }
-                let transcript = try Self.localTranscription(audioPath: media.path, outputFolder: destination, ffmpeg: ffmpeg, session: session)
-                session.begin("Saving transcript")
-                let root = try LibraryDestination.prepare(path: destination)
                 let actualMedia = media.standardizedFileURL.resolvingSymlinksInPath()
-                let parent = actualMedia.deletingLastPathComponent()
-                let outputFolder: URL
-                if LibraryDestination.contains(parent, in: root) || parent.path == root.path {
-                    outputFolder = parent
-                } else {
-                    let local = root.appendingPathComponent("Local Media", isDirectory: true)
-                    try CreatorLibraryStorage.directory(local)
-                    let name = CreatorLibraryStorage.safeName(media.deletingPathExtension().lastPathComponent, fallback: "Local media")
-                    outputFolder = try LibraryDestination.createNumberedDirectory(in: local, base: name)
+                guard try actualMedia.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw CreatorLibraryStorage.fail("Choose a readable regular media file.")
                 }
-                let output = try LibraryDestination.nextTranscript(in: outputFolder)
-                let title = media.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "\n", with: " ")
-                let markdown = "# " + title + "\n\nTranscript source: Local whisper.cpp speech recognition of selected file. Machine-generated; not independently verified.\n\n## Transcript\n\n" + transcript.text + "\n"
-                try transcript.save(markdown: markdown, to: output)
+                let digest = try LocalMediaOrigin.digestFile(actualMedia)
+                let transcript = try Self.localTranscription(audioPath: actualMedia.path, outputFolder: destination, ffmpeg: ffmpeg, session: session)
+                session.begin("Saving transcript")
+                guard try LocalMediaOrigin.digestFile(actualMedia) == digest else {
+                    throw CreatorLibraryStorage.fail("Source media changed during transcription. No output was written.")
+                }
+                let root = try LibraryDestination.prepare(path: destination)
+                let local = root.appendingPathComponent(LocalMediaOrigin.transcriptFolder, isDirectory: true)
+                try CreatorLibraryStorage.directory(local)
+                let stage = local.appendingPathComponent(".local-transcript-" + UUID().uuidString, isDirectory: true)
+                try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                defer { try? fm.removeItem(at: stage) }
+                let markdown = "# " + origin.title + "\n\n" + attribution.markdown
+                    + "Transcript source: Local whisper.cpp speech recognition of selected file. Machine-generated; not independently verified.\n\n## Transcript\n\n"
+                    + transcript.text + "\n"
+                try transcript.save(markdown: markdown, to: stage.appendingPathComponent("transcript.md"))
+                if !attribution.cleanReference.isEmpty {
+                    try Data((attribution.cleanReference + "\n").utf8).write(to: stage.appendingPathComponent("source-url.txt"), options: .withoutOverwriting)
+                }
+                try Data("TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt\n".utf8)
+                    .write(to: stage.appendingPathComponent("transcript-status.txt"), options: .withoutOverwriting)
+                try LocalMediaOrigin.writeReceipt(in: stage, digest: digest, attribution: attribution)
+                let outputFolder = try CreatorLibraryStorage.unusedName(root: local, base: origin.title)
+                try fm.moveItem(at: stage, to: outputFolder)
+                let output = outputFolder.appendingPathComponent("transcript.md")
                 await MainActor.run {
                     self.busy = false
                     self.status = "Local text and timestamped transcripts saved."

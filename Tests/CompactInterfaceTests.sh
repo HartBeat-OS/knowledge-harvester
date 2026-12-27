@@ -356,7 +356,15 @@ grep -Fq 'var folder: String { LibraryDestination.library(in: masterFolder).path
 grep -Fq 'model.$masterFolder.dropFirst()' main.swift
 grep -Fq 'try LibraryDestination.prepare(path: destination)' CreatorLibraryView.swift
 grep -Fq 'try LibraryDestination.prepare(path: destination)' VisualKnowledgeView.swift
-grep -Fq 'LibraryDestination.nextTranscript(in: outputFolder)' main.swift
+grep -Fq 'root.appendingPathComponent(LocalMediaOrigin.transcriptFolder' main.swift
+grep -Fq 'CreatorLibraryStorage.unusedName(root: local, base: origin.title)' main.swift
+grep -Fq 'LocalMediaOrigin.writeReceipt(in: stage' main.swift
+grep -Fq 'fm.moveItem(at: stage, to: outputFolder)' main.swift
+grep -Fq 'automatic ? parent : dest.appendingPathComponent(LocalMediaOrigin.frameFolder' VisualKnowledgeEngine.swift
+grep -Fq 'LocalMediaOrigin.matchingTranscript(for: actualVideo' VisualKnowledgeEngine.swift
+grep -Fq 'automatic: true' CreatorLibraryView.swift
+grep -Fq 'automatic: automatic, attributions: references' VisualKnowledgeView.swift
+grep -Fq 'Source attribution (optional)' VisualKnowledgeView.swift
 if grep -Fq 'NSSavePanel()' main.swift; then
     echo 'Local transcript output must stay in the branded library.' >&2
     exit 1
