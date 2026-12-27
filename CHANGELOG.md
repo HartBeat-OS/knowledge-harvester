@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10897)
+# v1.8.4 RC9 — development candidate (build 10898)
+
+- RC9 build 10898: native resizable main window with vertical scrolling and pinned processing progress; replace fixed width, measured height and 650-point cap with a 560 × 540-point default and 560 × 320-point minimum, no app-imposed maximum. Mode/disclosure changes no longer force a window size. No harvesting or permissions changes.
 
 - RC9 build 10897: unify URL Video and Screen Capture automatic frame harvesting checkbox wording as “Automatically Run Step 3 Harvesting Frames from Video”. Shared preference, conditional Step 3 and Batch Mode wording/behavior unchanged.
 

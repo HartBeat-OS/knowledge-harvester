@@ -296,7 +296,19 @@ grep -Fq '.accessibilityValue(presentation.selected == action ? "Selected" : "No
 echo 'Colored section and action hover states, preserved palette/action routes, and disabled/reduced motion checks passed.'
 
 grep -Fq '.help("The Swiss Army Knife of Knowledge Harvesting")' main.swift
-grep -Fq '.frame(width: 560, height:' main.swift
+# Main window can be enlarged or reduced independent of expanded panels.
+main_window=$(awk '/^    var body: some View \{/ {f=0} /ScrollView\(\.vertical\) \{/ {f=1} /\/\/ Modeless information windows/ {f=0} f' main.swift)
+grep -Fq 'ScrollView(.vertical) {' <<< "$main_window"
+grep -Fq 'content.frame(maxWidth: .infinity, alignment: .leading)' <<< "$main_window"
+grep -Fq '.safeAreaInset(edge: .top, spacing: 0)' <<< "$main_window"
+grep -Fq 'ProcessingProgressView(session: session)' <<< "$main_window"
+grep -Fq '.frame(minWidth: 560, maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)' <<< "$main_window"
+grep -Fq '.defaultSize(width: 560, height: 540)' main.swift
+grep -Fq '.windowResizability(.contentMinSize)' main.swift
+if grep -Eq 'CompactHeightKey|measuredHeight|\.windowResizability\(\.contentSize\)|\.frame\(width: 560, height:' main.swift; then
+    echo 'Content-driven fixed main window sizing remains.' >&2; exit 1
+fi
+echo 'Native resizable main window and vertical scrolling source checks passed.' 
 test -s Resources/HartBeatOS-KnowledgeMultitool.png
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' build-mac.sh
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' install-mac.sh

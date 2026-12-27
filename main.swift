@@ -1498,7 +1498,6 @@ final class CompactPresentation: ObservableObject {
     @Published var panel: MainPanel?
     var pendingInformationPage: HelpPage?
     @Published var pendingWhisperWindow = false
-    @Published var measuredHeight: CGFloat = 420
 
     init() {
         let choice = KnowledgeAction.restored()
@@ -1515,11 +1514,6 @@ final class CompactPresentation: ObservableObject {
         visualExpanded = action.showsVisualExtraction(automatic: KnowledgeAction.automaticVisualEnabled())
         menuExpanded = false
     }
-}
-
-private struct CompactHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 @MainActor
@@ -2129,10 +2123,8 @@ struct ContentView: View {
     }
 
     var body: some View {
-        ScrollView {
-            content.background(GeometryReader { proxy in
-                Color.clear.preference(key: CompactHeightKey.self, value: proxy.size.height)
-            })
+        ScrollView(.vertical) {
+            content.frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let session = processingSession {
@@ -2141,12 +2133,9 @@ struct ContentView: View {
                     .background(.regularMaterial)
             }
         }
-        .frame(width: 560, height: min(max(240, presentation.measuredHeight + (processingSession == nil ? 0 : 128)), max(240, min(650, (NSScreen.main?.visibleFrame.height ?? 740) - 90))))
-        .onPreferenceChange(CompactHeightKey.self) { height in
-            Task { @MainActor in
-                if abs(presentation.measuredHeight - height) > 1 { presentation.measuredHeight = height }
-            }
-        }
+        // A readable minimum, not a content-driven fixed size. The native window
+        // controls its own size; scrolling remains available at any viewport height.
+        .frame(minWidth: 560, maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
         // Modeless information windows must never get in the way of capture
         // or other busy workflows. Close them before presenting a modal panel.
         .onReceive(model.$busy) { if $0 { closeAuxiliaryWindows() } }
@@ -2354,6 +2343,7 @@ struct HartBeatVideoApp: App {
         WindowGroup {
             ContentView()
         }
-        .windowResizability(.contentSize)
+        .defaultSize(width: 560, height: 540)
+        .windowResizability(.contentMinSize)
     }
 }
