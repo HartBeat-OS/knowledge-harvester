@@ -36,6 +36,9 @@ enum HarvesterBrand {
         scheme == .dark ? Color(red: 0.94, green: 0.78, blue: 0.48) : Color(red: 0.43, green: 0.28, blue: 0.08)
     }
     static let gold = Color(red: 0.91, green: 0.73, blue: 0.41)
+    // One base color for the URL choice, enabled action, and all URL panel tints.
+    static let urlVideoRGB = (red: 0.70, green: 0.90, blue: 0.20)
+    static let urlVideoTint = Color(red: urlVideoRGB.red, green: urlVideoRGB.green, blue: urlVideoRGB.blue)
     static let doersTagline = "Your Skilled AI Doers Army."
 }
 

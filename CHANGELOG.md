@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10901)
+# v1.8.4 RC9 — development candidate (build 10902)
+
+- RC9 build 10902: unify URL Video’s Change Mode choice, Direct download setup, URL video harvesting panel and enabled action in the existing lime-green color family. Derive panel background/header/border tints and chooser/action fill from one RGB source; preserve hover, readable labels and muted disabled state until a valid HTTPS URL is entered. Other mode colors, green Creator Library and all action, URL validation and harvesting behaviors unchanged.
 
 - RC9 build 10901: move Change Mode to a full-width global header control row between Batch Mode and Settings. Open the six colored choices immediately under the row; choosing remembers the mode and never starts work. Choosing from idle Batch Mode returns to Single Mode. Existing action buttons fill the mode panels, with How It Works retained in place. Keep chooser disabled during recording, processing and paused batch. Preserve existing branding, palette, window minimum and all harvesting logic.
 

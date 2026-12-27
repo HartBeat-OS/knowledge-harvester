@@ -1618,7 +1618,7 @@ struct ContentView: View {
 
     private func style(_ action: KnowledgeAction) -> PersistentActionButtonStyle {
         switch action {
-        case .download: return .init(red: 0.70, green: 0.90, blue: 0.20, darkInk: true, hoverColor: Color(red: 0.36, green: 0.62, blue: 0.04))
+        case .download: return .init(red: HarvesterBrand.urlVideoRGB.red, green: HarvesterBrand.urlVideoRGB.green, blue: HarvesterBrand.urlVideoRGB.blue, darkInk: true, hoverColor: Color(red: 0.36, green: 0.62, blue: 0.04))
         case .video: return .init(red: 0.86, green: 0.15, blue: 0.20, darkInk: false)
         case .local: return .init(red: 0.00, green: 0.40, blue: 0.84, darkInk: false)
         case .audio: return .init(red: 1.0, green: 0.68, blue: 0.20, darkInk: true, hoverColor: Color(red: 0.88, green: 0.40, blue: 0.04))
@@ -1803,7 +1803,7 @@ struct ContentView: View {
     }
 
     private var downloadSetup: some View {
-        PanelDisclosure(number: 2, tint: .green, isExpanded: $presentation.setupExpanded) {
+        PanelDisclosure(number: 2, tint: HarvesterBrand.urlVideoTint, isExpanded: $presentation.setupExpanded) {
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Source").font(.caption).foregroundStyle(.secondary)
@@ -1932,7 +1932,7 @@ struct ContentView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .background(Color.green.opacity(0.21))
+            .background(HarvesterBrand.urlVideoTint.opacity(0.21))
             .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 6) {
                 if !appBusy {
@@ -1946,9 +1946,9 @@ struct ContentView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
         }
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.green.opacity(0.07)))
+        .background(RoundedRectangle(cornerRadius: 8).fill(HarvesterBrand.urlVideoTint.opacity(0.07)))
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.green.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(HarvesterBrand.urlVideoTint.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
     }
 
     // Unlike the download form, recording controls must stay visible (including Stop).

@@ -9,7 +9,7 @@ fi
 grep -Fq '@Published var batchMode = false' main.swift
 grep -Fq 'isOn: $presentation.batchMode' main.swift
 grep -Fq 'PanelDisclosure(number: 1, tint: .blue, isExpanded: $presentation.destinationExpanded)' main.swift
-grep -Fq 'PanelDisclosure(number: 2, tint: .green, isExpanded: $presentation.setupExpanded)' main.swift
+grep -Fq 'PanelDisclosure(number: 2, tint: HarvesterBrand.urlVideoTint, isExpanded: $presentation.setupExpanded)' main.swift
 grep -Fq 'var showsDirectDownloadSetup: Bool { self == .download }' CompactActionPolicy.swift
 grep -Fq 'var showsScreenCaptureSetup: Bool { self == .video }' CompactActionPolicy.swift
 grep -Fq 'setupExpanded = choice.showsDirectDownloadSetup' main.swift
@@ -79,7 +79,7 @@ url_action=$(awk '/private var urlVideoActionPanel: some View/{f=1} /private var
 grep -Fq 'Label("URL video harvesting", systemImage: "arrow.down.circle")' <<< "$url_action"
 grep -Fq 'actionControls' <<< "$url_action"
 grep -Fq 'automaticVisualToggle' <<< "$url_action"
-grep -Fq 'strokeBorder(Color.green.opacity(0.65), lineWidth: 1)' <<< "$url_action"
+grep -Fq 'strokeBorder(HarvesterBrand.urlVideoTint.opacity(0.65), lineWidth: 1)' <<< "$url_action"
 if grep -Eq 'Text\("2"\)|PanelDisclosure|\.disabled\(appBusy\)' <<< "$url_action"; then
     echo "URL action panel duplicates Step 2 or unexpectedly collapses/disables." >&2; exit 1
 fi
@@ -281,7 +281,7 @@ test "$(grep -Fc 'hoverColor: Color(red:' main.swift)" = 2
 grep -Fq '.fill((hot ? hoverFill : fill).opacity(isEnabled ? (configuration.isPressed ? 0.78 : 1.0) : 0.38))' <<< "$action_style"
 grep -Fq '.foregroundStyle(isEnabled ? ink : Color.primary.opacity(0.85))' <<< "$action_style"
 ! grep -Eq '\.overlay|strokeBorder|scaleEffect|offset\(' <<< "$panel_style$action_style"
-grep -Fq 'case .download: return .init(red: 0.70, green: 0.90, blue: 0.20, darkInk: true, hoverColor: Color(red: 0.36, green: 0.62, blue: 0.04))' main.swift
+grep -Fq 'case .download: return .init(red: HarvesterBrand.urlVideoRGB.red, green: HarvesterBrand.urlVideoRGB.green, blue: HarvesterBrand.urlVideoRGB.blue, darkInk: true, hoverColor: Color(red: 0.36, green: 0.62, blue: 0.04))' main.swift
 grep -Fq 'case .video: return .init(red: 0.86, green: 0.15, blue: 0.20, darkInk: false)' main.swift
 grep -Fq 'case .local: return .init(red: 0.00, green: 0.40, blue: 0.84, darkInk: false)' main.swift
 grep -Fq 'case .audio: return .init(red: 1.0, green: 0.68, blue: 0.20, darkInk: true, hoverColor: Color(red: 0.88, green: 0.40, blue: 0.04))' main.swift
@@ -486,3 +486,16 @@ mode_panels=$(awk '/private var actions: some View/{f=1} /private var donation: 
 ! grep -Eq 'menuExpanded|modeChoices|KnowledgeAction.allCases' <<< "$mode_panels"
 grep -Fq '@Published var batchMode = false { didSet { if batchMode != oldValue { menuExpanded = false } } }' main.swift
 echo 'Global header Change Mode, six existing choices, selection-only route, disabled state, and full-width contextual actions passed.'
+
+# URL mode has one shared lime color family across choice, active action, and both panels.
+grep -Fq 'static let urlVideoRGB = (red: 0.70, green: 0.90, blue: 0.20)' InvitationBranding.swift
+grep -Fq 'static let urlVideoTint = Color(red: urlVideoRGB.red, green: urlVideoRGB.green, blue: urlVideoRGB.blue)' InvitationBranding.swift
+grep -Fq '.background(HarvesterBrand.urlVideoTint.opacity(0.21))' <<< "$url_action"
+grep -Fq '.fill(HarvesterBrand.urlVideoTint.opacity(0.07))' <<< "$url_action"
+! grep -Fq 'Color.green' <<< "$url_action"
+grep -Fq 'tint: HarvesterBrand.urlVideoTint' IllustratedInstructions.swift
+grep -Fq 'return appBusy || (activeAction == .download && !validDownloadURL)' main.swift
+grep -Fq 'if validDownloadURL { model.download(onVideoReady: automaticHandler()) }' main.swift
+grep -Fq '}.buttonStyle(style(activeAction)).disabled(activeDisabled)' main.swift
+grep -Fq '}.buttonStyle(style(action))' main.swift
+echo 'Shared URL lime palette, unchanged enabled/disabled and hover, URL validation, and separate Batch colors passed.'

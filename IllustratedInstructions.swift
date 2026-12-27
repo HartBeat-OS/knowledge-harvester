@@ -169,7 +169,7 @@ struct IllustratedGuidePanel: View {
         VStack(alignment: .leading, spacing: 8) {
             caption("Use Change Mode between Batch Mode and Settings to choose a single-item tool; selection never starts a job. The selected full-width action begins the workflow.")
             LazyVGrid(columns: tiles, spacing: 8) {
-                GuideTile(icon: "arrow.down.circle", title: "URL download", detail: "One supported URL → Video, audio and transcript when available.", tint: .green)
+                GuideTile(icon: "arrow.down.circle", title: "URL download", detail: "One supported URL → Video, audio and transcript when available.", tint: HarvesterBrand.urlVideoTint)
                 GuideTile(icon: "record.circle", title: "Screen recording", detail: "Region, display or window → video, audio and transcript. Pulsing red dot and elapsed time confirm active recording.", tint: .red)
                 GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown + timed transcript.", tint: .blue)
                 GuideTile(icon: "waveform", title: "System audio", detail: "Supported playback → audio, optional speech transcript.", tint: .orange)
@@ -310,7 +310,7 @@ struct IllustratedGuidePanel: View {
 
     private var package: some View {
         VStack(spacing: 8) {
-            GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester (Step 2), or enable automatic Step 3 in the green URL video harvesting panel, inside the red Screen capture setup panel, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
+            GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester (Step 2), or enable automatic Step 3 in the lime-green URL video harvesting panel, inside the red Screen capture setup panel, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
             GuideArrow()
             LazyVGrid(columns: tiles, spacing: 8) {
                 GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Fresh settings: Hybrid, Detailed, OCR, five-second interval and JPEG. Adjust for video length or broader/selective coverage. Number and timestamp the snapshots.", tint: .purple)
