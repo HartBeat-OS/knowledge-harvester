@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10900)
+# v1.8.4 RC9 — development candidate (build 10901)
+
+- RC9 build 10901: move Change Mode to a full-width global header control row between Batch Mode and Settings. Open the six colored choices immediately under the row; choosing remembers the mode and never starts work. Choosing from idle Batch Mode returns to Single Mode. Existing action buttons fill the mode panels, with How It Works retained in place. Keep chooser disabled during recording, processing and paused batch. Preserve existing branding, palette, window minimum and all harvesting logic.
 
 - RC9 build 10900: fresh Frame Harvester settings use Hybrid, Detailed, 5-second interval, OCR, JPEG, transcript if missing, ZIP and Finder opening enabled; existing saved settings remain untouched. Manual local-video runs offer an unchecked, per-run original source video copy in Source Video, verified against the original and never included in ZIP. Automatic acquisition never duplicates video. Existing duration/snapshot limits and accuracy notice remain.
 

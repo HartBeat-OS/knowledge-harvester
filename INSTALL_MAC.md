@@ -1,6 +1,6 @@
 # HartBeat OS Knowledge Harvester — macOS setup and installation
 
-Version-matched setup for v1.8.4 RC9 (build 10900), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
+Version-matched setup for v1.8.4 RC9 (build 10901), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
 
 ## Requirements
 
@@ -67,7 +67,7 @@ APP="/Applications/HartBeat OS Knowledge Harvester.app"
 open "$APP"
 ```
 
-Expected: version 1.8.4, build 10900, with release-candidate marker RC9, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
+Expected: version 1.8.4, build 10901, with release-candidate marker RC9, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
 
 ## macOS recording permissions
 
@@ -96,7 +96,7 @@ Managed models are stored in ~/.local/share/whisper.cpp/models; managed download
 1. In Settings → Software & Dependencies, check that FFmpeg, FFprobe and whisper-cli are detected; use Refresh if needed. Detection is not a functional test.
 2. In Settings → Whisper Transcription Model Manager, download and select the recommended model (or verify and use an existing model). Close Settings.
 3. Use the **Show Test Media in Finder** button in this in-app guide, or locate the original speech files in the repository's [Resources/Test Media folder](Resources/Test%20Media). The installed application also contains both samples, so an internet connection is not needed to obtain them after installation.
-4. On the main screen, click **Change**, select **Local Media — Generate Transcript Only**, then click the blue action button. In the file picker press Command-Shift-G and enter /Applications/HartBeat OS Knowledge Harvester.app/Contents/Resources/Test Media. Select Test.mp3 (or Test.aiff) and confirm.
+4. On the main screen, click **Change Mode** in the header, select **Local Media — Generate Transcript Only**, then click the blue action button. In the file picker press Command-Shift-G and enter /Applications/HartBeat OS Knowledge Harvester.app/Contents/Resources/Test Media. Select Test.mp3 (or Test.aiff) and confirm.
 5. If macOS asks for permission to access Downloads, choose **Allow** if that is your intended destination. You can manage the permission under System Settings → Privacy & Security → Files and Folders.
 6. Wait for transcription. Finder reveals the resulting Markdown transcript and its matching timestamped SRT file (one Whisper run). With the default destination the first external sample goes to ~/Downloads/HartBeat_OS_Knowledge_Harvester_Library/Local Media/Test/transcript.md. A repeated test creates Test (2), Test (3), and so on rather than replacing the earlier output.
 7. Confirm transcript-timestamped.srt exists, contains timed speech cues, and matches the text. Open transcript.md and compare the spoken content with Expected Transcript.txt. The sample says “This is a test of the Hart Beat O S Knowledge Harvester. We are testing local speech transcription. Envisioned by one, built by many.” Minor spelling or punctuation differences are normal. If the transcript is missing or materially incorrect, confirm the selected model, dependencies and error/status messages; try the recommended smaller model if necessary.

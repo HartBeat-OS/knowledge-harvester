@@ -1533,7 +1533,7 @@ final class CompactPresentation: ObservableObject {
     @Published var menuExpanded = false
     @Published var donationExpanded = false
     @Published var visualExpanded = false
-    @Published var batchMode = false
+    @Published var batchMode = false { didSet { if batchMode != oldValue { menuExpanded = false } } }
     @Published var panel: MainPanel?
     var pendingInformationPage: HelpPage?
     @Published var pendingWhisperWindow = false
@@ -1651,6 +1651,7 @@ struct ContentView: View {
     }
 
     private func closeAuxiliaryWindows() {
+        presentation.menuExpanded = false
         invitationWindow.close()
         informationWindows.closeAll()
     }
@@ -1689,63 +1690,104 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 4) {
-            VStack(spacing: 8) {
-                FeedbackInvitationButton { openInformation(.feedback) }.disabled(appBusy)
-                HartBeatLogo().frame(width: 220, height: 81)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 4) {
+                VStack(spacing: 8) {
+                    FeedbackInvitationButton { openInformation(.feedback) }.disabled(appBusy)
+                    HartBeatLogo().frame(width: 220, height: 81)
+                        .buttonStyle(.plain)
+                        .modifier(InvitationHotSurface())
+                }
+                .frame(width: 220)
+                Spacer(minLength: 4)
+                Button { invitationWindow.show() } label: {
+                    KnowledgeMultitoolBadge()
+                        .frame(width: 80, height: 104)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(InvitationHotSurface())
+                .help("Your Invitation to Build a Better AI Future")
+                .accessibilityLabel("Open the HartBeat OS invitation")
+                .disabled(appBusy)
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Button { openInformation(.shareApp) } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 24, weight: .medium))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
                     .buttonStyle(.plain)
                     .modifier(InvitationHotSurface())
+                    .help("Share This FREE App")
+                    .accessibilityLabel("Share This FREE App")
+                    .disabled(appBusy)
+                    .padding(.bottom, 8)
+                    Link(destination: HarvesterBrand.githubRepository) {
+                        Text("HartBeat OS\nKnowledge Harvester")
+                            .font(.title3.bold())
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.trailing)
+                            .padding(.horizontal, 3)
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .modifier(InvitationHotSurface())
+                    .help("Visit the Knowledge Harvester public GitHub repository")
+                    .accessibilityLabel("HartBeat OS Knowledge Harvester")
+                    .accessibilityHint("Opens the public GitHub repository in your browser.")
+                    Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                }.layoutPriority(1)
             }
-            .frame(width: 220)
-            Spacer(minLength: 4)
-            Button { invitationWindow.show() } label: {
-                KnowledgeMultitoolBadge()
-                    .frame(width: 80, height: 104)
-                    .contentShape(Rectangle())
+            // Keep the global controls on their own row so the extra button fits
+            // even at the existing 560-point minimum, without squeezing branding.
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Toggle("Batch Mode", isOn: $presentation.batchMode).toggleStyle(.checkbox)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .help("Switch between single-item tools and Creator Library batch processing.")
+                Button {
+                    presentation.menuExpanded.toggle()
+                } label: {
+                    Label("Change Mode", systemImage: presentation.menuExpanded ? "chevron.up" : "chevron.down")
+                }.buttonStyle(UtilityHoverButtonStyle())
+                    .disabled(appBusy)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityValue(presentation.menuExpanded ? "Expanded" : "Collapsed")
+                    .help("Choose a different single-item mode without starting it.")
+                Button { presentation.panel = .settings } label: { Label("Settings", systemImage: "gearshape") }
+                    .buttonStyle(UtilityHoverButtonStyle())
+            }.disabled(appBusy)
+            if presentation.menuExpanded && !appBusy {
+                modeChoices
             }
-            .buttonStyle(.plain)
-            .modifier(InvitationHotSurface())
-            .help("Your Invitation to Build a Better AI Future")
-            .accessibilityLabel("Open the HartBeat OS invitation")
-            .disabled(appBusy)
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 4) {
-                Button { openInformation(.shareApp) } label: {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 24, weight: .medium))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .modifier(InvitationHotSurface())
-                .help("Share This FREE App")
-                .accessibilityLabel("Share This FREE App")
-                .disabled(appBusy)
-                .padding(.bottom, 8)
-                Link(destination: HarvesterBrand.githubRepository) {
-                    Text("HartBeat OS\nKnowledge Harvester")
-                        .font(.title3.bold())
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.trailing)
-                        .padding(.horizontal, 3)
-                        .padding(.vertical, 2)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .modifier(InvitationHotSurface())
-                .help("Visit the Knowledge Harvester public GitHub repository")
-                .accessibilityLabel("HartBeat OS Knowledge Harvester")
-                .accessibilityHint("Opens the public GitHub repository in your browser.")
-                Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Toggle("Batch Mode", isOn: $presentation.batchMode).toggleStyle(.checkbox)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .help("Switch between single-item tools and Creator Library batch processing.")
-                    Button { presentation.panel = .settings } label: { Label("Settings", systemImage: "gearshape") }
-                        .buttonStyle(UtilityHoverButtonStyle())
-                }.disabled(appBusy)
-            }.layoutPriority(1)
         }
+    }
+
+    private var modeChoices: some View {
+        VStack(spacing: 5) {
+            ForEach(KnowledgeAction.allCases) { action in
+                Button {
+                    guard !appBusy else { return }
+                    // Selecting a single-item mode explicitly leaves an idle
+                    // Batch Mode. Its model is retained, and no job starts.
+                    presentation.batchMode = false
+                    presentation.choose(action)
+                } label: {
+                    HStack(spacing: 8) {
+                        icon(action, recording: false)
+                        Text(label(action)).multilineTextAlignment(.leading)
+                        Spacer()
+                        if !presentation.batchMode && presentation.selected == action { Image(systemName: "checkmark") }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.buttonStyle(style(action))
+                    .accessibilityValue(!presentation.batchMode && presentation.selected == action ? "Selected" : "Not selected")
+            }
+        }.padding(7)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+            .disabled(appBusy)
     }
 
     private var automaticVisualToggle: some View {
@@ -1836,22 +1878,13 @@ struct ContentView: View {
 
     private var actionControls: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Button { executeSelected() } label: {
-                    HStack(spacing: 7) {
-                        icon(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio)
-                        Text(label(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio))
-                            .multilineTextAlignment(.center)
-                    }.frame(maxWidth: .infinity)
-                }.buttonStyle(style(activeAction)).disabled(activeDisabled)
-                Button {
-                    presentation.menuExpanded.toggle()
-                } label: {
-                    Label(presentation.menuExpanded ? "Close" : "Change", systemImage: presentation.menuExpanded ? "chevron.up" : "chevron.down")
-                }.buttonStyle(UtilityHoverButtonStyle())
-                    .disabled(appBusy)
-                    .help("Choose a different action; choosing does not start it.")
-            }
+            Button { executeSelected() } label: {
+                HStack(spacing: 7) {
+                    icon(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio)
+                    Text(label(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio))
+                        .multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity)
+            }.buttonStyle(style(activeAction)).disabled(activeDisabled)
             if activeAction == .download {
                 HStack {
                     Spacer()
@@ -2063,24 +2096,6 @@ struct ContentView: View {
                 screenShotSetup
             } else {
                 actionControls
-            }
-            if presentation.menuExpanded && !appBusy {
-                VStack(spacing: 5) {
-                    ForEach(KnowledgeAction.allCases) { action in
-                        Button {
-                            presentation.choose(action)
-                        } label: {
-                            HStack(spacing: 8) {
-                                icon(action, recording: false)
-                                Text(label(action)).multilineTextAlignment(.leading)
-                                Spacer()
-                                if presentation.selected == action { Image(systemName: "checkmark") }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }.buttonStyle(style(action))
-                            .accessibilityValue(presentation.selected == action ? "Selected" : "Not selected")
-                    }
-                }.padding(7)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
             }
         }
     }

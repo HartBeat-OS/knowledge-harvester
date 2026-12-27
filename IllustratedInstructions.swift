@@ -167,12 +167,14 @@ struct IllustratedGuidePanel: View {
 
     private var capture: some View {
         VStack(alignment: .leading, spacing: 8) {
+            caption("Use Change Mode between Batch Mode and Settings to choose a single-item tool; selection never starts a job. The selected full-width action begins the workflow.")
             LazyVGrid(columns: tiles, spacing: 8) {
                 GuideTile(icon: "arrow.down.circle", title: "URL download", detail: "One supported URL → Video, audio and transcript when available.", tint: .green)
                 GuideTile(icon: "record.circle", title: "Screen recording", detail: "Region, display or window → video, audio and transcript. Pulsing red dot and elapsed time confirm active recording.", tint: .red)
                 GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown + timed transcript.", tint: .blue)
                 GuideTile(icon: "waveform", title: "System audio", detail: "Supported playback → audio, optional speech transcript.", tint: .orange)
                 GuideTile(icon: "camera", title: "Screen Shot", detail: "Full screen or region → PNG, JPG and/or transparent PNG (Graphics or Photos); optional original or transparent PNG clipboard copy.", tint: .pink)
+                GuideTile(icon: "photo.on.rectangle", title: "Local video frames", detail: "Existing local video → timestamped snapshots, transcript if missing and optional knowledge ZIP.", tint: .purple)
                 GuideTile(icon: "books.vertical", title: "Creator Library", detail: "Batch Mode → YouTube/TikTok libraries or local folder transcription.", tint: .green)
             }
             GuideArrow()

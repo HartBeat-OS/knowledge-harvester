@@ -218,8 +218,8 @@ echo 'Neutral feedback chooser routes, optional links, independent logo and repo
 # The six native utility buttons and platform menu use the same fill transition.
 test "$(grep -Fc '.buttonStyle(UtilityHoverButtonStyle())' main.swift)" = 6
 grep -A1 -F 'Button { presentation.panel = .settings } label: { Label("Settings", systemImage: "gearshape") }' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
-grep -A2 -F 'Label(presentation.menuExpanded ? "Close" : "Change",' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
-grep -A2 -F 'Label(presentation.menuExpanded ? "Close" : "Change",' main.swift | grep -Fq '.disabled(appBusy)'
+grep -A2 -F 'Label("Change Mode",' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
+grep -A2 -F 'Label("Change Mode",' main.swift | grep -Fq '.disabled(appBusy)'
 grep -A1 -F 'Button("Instructions") { openInformation(.instructions) }' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
 grep -A1 -F 'Button("About") { openInformation(.about) }' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
 utility_face=$(awk '/private struct UtilityHoverButtonFace/{f=1} /struct FeedbackInvitationButton: View/{f=0} f' InvitationBranding.swift)
@@ -292,7 +292,7 @@ grep -Fq '.buttonStyle(style(activeAction)).disabled(activeDisabled)' main.swift
 grep -Fq '.buttonStyle(style(action))' main.swift
 grep -Fq 'Button { executeSelected() } label:' main.swift
 grep -Fq 'presentation.choose(action)' main.swift
-grep -Fq '.accessibilityValue(presentation.selected == action ? "Selected" : "Not selected")' main.swift
+grep -Fq '.accessibilityValue(!presentation.batchMode && presentation.selected == action ? "Selected" : "Not selected")' main.swift
 echo 'Colored section and action hover states, preserved palette/action routes, and disabled/reduced motion checks passed.'
 
 grep -Fq '.help("The Swiss Army Knife of Knowledge Harvesting")' main.swift
@@ -459,3 +459,30 @@ grep -Fq 'copySourceVideo = false' VisualKnowledgeView.swift
 grep -Fq 'Toggle("Copy original source video into the destination folder", isOn: $model.copySourceVideo)' VisualKnowledgeView.swift
 grep -Fq 'let shouldCopySourceVideo = !automatic && copySourceVideo' VisualKnowledgeEngine.swift
 grep -Fq 'guard originalDigest == copiedDigest' VisualKnowledgeEngine.swift
+
+# Global mode chooser is adjacent to Batch Mode and Settings, not attached to
+# the colored execution buttons. Mode selection never starts an action.
+header_controls=$(awk '/private var header: some View/{f=1} /private var modeChoices: some View/{f=0} f' main.swift)
+batch_line=$(grep -nF 'Toggle("Batch Mode", isOn: $presentation.batchMode)' <<< "$header_controls" | cut -d: -f1)
+change_line=$(grep -nF 'Label("Change Mode", systemImage:' <<< "$header_controls" | cut -d: -f1)
+settings_line=$(grep -nF 'Label("Settings", systemImage:' <<< "$header_controls" | cut -d: -f1)
+test "$batch_line" -lt "$change_line" && test "$change_line" -lt "$settings_line"
+test "$(grep -Fc 'Label("Change Mode", systemImage:' main.swift)" = 1
+grep -Fq 'if presentation.menuExpanded && !appBusy {' <<< "$header_controls"
+grep -Fq 'modeChoices' <<< "$header_controls"
+mode_choices=$(awk '/private var modeChoices: some View/{f=1} /private var automaticVisualToggle: some View/{f=0} f' main.swift)
+grep -Fq 'ForEach(KnowledgeAction.allCases)' <<< "$mode_choices"
+grep -Fq 'guard !appBusy else { return }' <<< "$mode_choices"
+grep -Fq 'presentation.batchMode = false' <<< "$mode_choices"
+grep -Fq 'presentation.choose(action)' <<< "$mode_choices"
+grep -Fq '.disabled(appBusy)' <<< "$mode_choices"
+! grep -Eq 'executeSelected|\.download\(|beginScreenCapture|beginSystemAudioCapture|transcriptOnly|captureStillImage' <<< "$mode_choices"
+mode_action=$(awk '/private var actionControls: some View/{f=1} /private var urlVideoActionPanel: some View/{f=0} f' main.swift)
+grep -Fq 'Button { executeSelected() } label:' <<< "$mode_action"
+grep -Fq '}.frame(maxWidth: .infinity)' <<< "$mode_action"
+grep -Fq 'Label("How It Works", systemImage: "info.circle")' <<< "$mode_action"
+! grep -Eq 'menuExpanded|Change Mode|KnowledgeAction.allCases' <<< "$mode_action"
+mode_panels=$(awk '/private var actions: some View/{f=1} /private var donation: some View/{f=0} f' main.swift)
+! grep -Eq 'menuExpanded|modeChoices|KnowledgeAction.allCases' <<< "$mode_panels"
+grep -Fq '@Published var batchMode = false { didSet { if batchMode != oldValue { menuExpanded = false } } }' main.swift
+echo 'Global header Change Mode, six existing choices, selection-only route, disabled state, and full-width contextual actions passed.'
