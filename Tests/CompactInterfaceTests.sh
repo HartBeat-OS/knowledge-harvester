@@ -443,4 +443,19 @@ grep -Fq 'if options.includesMicrophone { try await authorizeMicrophone() }' Cap
 
 # Both the batch and per-video extraction APIs must declare the manual/automatic route.
 grep -Fq 'automatic: Bool = false, supplied: LocalSourceAttribution = .init(),' VisualKnowledgeEngine.swift
-grep -Fq 'automatic: automatic, supplied: attributions[file] ?? .init(), progress: progress)' VisualKnowledgeEngine.swift
+grep -Fq 'automatic: automatic, supplied: attributions[file] ?? .init(),' VisualKnowledgeEngine.swift
+grep -Fq 'copySourceVideo: copySourceVideo, progress: progress)' VisualKnowledgeEngine.swift
+
+# Identical fresh defaults in UI and automatic/batch settings; optional copy is not persistent.
+grep -Fq 'static let defaultMode: VisualMode = .hybrid' VisualKnowledgePolicy.swift
+grep -Fq 'static let defaultSensitivity: VisualSensitivity = .detailed' VisualKnowledgePolicy.swift
+grep -Fq 'static let defaultInterval = 5' VisualKnowledgePolicy.swift
+grep -Fq 'private var mode: VisualMode = VisualOptions.defaultMode' VisualKnowledgeView.swift
+grep -Fq 'private var sensitivity: VisualSensitivity = VisualOptions.defaultSensitivity' VisualKnowledgeView.swift
+grep -Fq 'private var interval = VisualOptions.defaultInterval' VisualKnowledgeView.swift
+grep -Fq '@Published var copySourceVideo = false' VisualKnowledgeView.swift
+grep -Fq 'let copyVideo = !automatic && copySourceVideo' VisualKnowledgeView.swift
+grep -Fq 'copySourceVideo = false' VisualKnowledgeView.swift
+grep -Fq 'Toggle("Copy original source video into the destination folder", isOn: $model.copySourceVideo)' VisualKnowledgeView.swift
+grep -Fq 'let shouldCopySourceVideo = !automatic && copySourceVideo' VisualKnowledgeEngine.swift
+grep -Fq 'guard originalDigest == copiedDigest' VisualKnowledgeEngine.swift

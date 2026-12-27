@@ -27,11 +27,15 @@ struct VisualOptions: Codable, Sendable {
     let timestampTranscript: Bool
     let zip: Bool
 
+    static let defaultMode: VisualMode = .hybrid
+    static let defaultSensitivity: VisualSensitivity = .detailed
+    static let defaultInterval = 5
+
     static func saved(in defaults: UserDefaults = .standard) -> Self {
         func enabled(_ key: String) -> Bool { defaults.object(forKey: key) == nil || defaults.bool(forKey: key) }
-        let interval = defaults.object(forKey: "ivkeInterval") == nil ? 10 : defaults.integer(forKey: "ivkeInterval")
-        return Self(mode: VisualMode(rawValue: defaults.string(forKey: "ivkeMode") ?? "") ?? .smart,
-                    sensitivity: VisualSensitivity(rawValue: defaults.string(forKey: "ivkeSensitivity") ?? "") ?? .balanced,
+        let interval = defaults.object(forKey: "ivkeInterval") == nil ? defaultInterval : defaults.integer(forKey: "ivkeInterval")
+        return Self(mode: VisualMode(rawValue: defaults.string(forKey: "ivkeMode") ?? "") ?? defaultMode,
+                    sensitivity: VisualSensitivity(rawValue: defaults.string(forKey: "ivkeSensitivity") ?? "") ?? defaultSensitivity,
                     interval: min(600, max(1, interval)),
                     format: VisualImageFormat(rawValue: defaults.string(forKey: "ivkeFormat") ?? "") ?? .jpeg,
                     recognizeText: enabled("ivkeOCR"), timestampTranscript: enabled("ivkeTimestampTranscript"),

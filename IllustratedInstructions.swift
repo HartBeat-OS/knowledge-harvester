@@ -311,12 +311,12 @@ struct IllustratedGuidePanel: View {
             GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester (Step 2), or enable automatic Step 3 in the green URL video harvesting panel, inside the red Screen capture setup panel, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
             GuideArrow()
             LazyVGrid(columns: tiles, spacing: 8) {
-                GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Collect stable visual changes, interval frames, or both. Number and timestamp the snapshots.", tint: .purple)
+                GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Fresh settings: Hybrid, Detailed, OCR, five-second interval and JPEG. Adjust for video length or broader/selective coverage. Number and timestamp the snapshots.", tint: .purple)
                 GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "One Whisper pass generates text and timed cues. Reuse associated library transcripts and keep legacy plain text without reprocessing.", tint: .blue)
             }
             GuideArrow()
             HStack(alignment: .top, spacing: 8) {
-                GuideTile(icon: "folder", title: "Local package", detail: "Snapshots (JPG or PNG), Markdown guide, JSON index, available source text/cues and optional ZIP. Original media stays in its original location.", tint: .blue)
+                GuideTile(icon: "folder", title: "Local package", detail: "Snapshots (JPG or PNG), Markdown guide, JSON index, available source text/cues and optional ZIP. Original media stays in its original location. Manual copy option is off by default; if selected, a verified Source Video copy stays outside the ZIP.", tint: .blue)
                 GuideTile(icon: "archivebox", title: "AI-ready ZIP", detail: "knowledge-package.md, numbered JPEGs, available transcript.md, transcript-timestamped.md, description.md, hashtags.txt and source-url.txt.", tint: .orange)
             }
             caption("No MP3, MP4, raw JSON or SRT in the ZIP. Contents are verified before saving; available text differs by source.")

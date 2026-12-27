@@ -69,14 +69,17 @@ enum VisualKnowledgeTests {
         precondition(VisualCompletionPolicy.batchFolder(root: media, finished: true, packagesSaved: 0, enabled: true) == nil)
         precondition(VisualCompletionPolicy.batchFolder(root: media, finished: true, packagesSaved: 2, enabled: false) == nil)
         let initial = VisualOptions.saved(in: defaults)
-        precondition(initial.mode == .smart && initial.sensitivity == .balanced && initial.interval == 10 && initial.format == .jpeg)
+        precondition(initial.mode == .hybrid && initial.sensitivity == .detailed && initial.interval == 5 && initial.format == .jpeg)
         precondition(initial.recognizeText && initial.timestampTranscript && initial.zip)
-        defaults.set(VisualMode.hybrid.rawValue, forKey: "ivkeMode")
+        defaults.set(VisualMode.smart.rawValue, forKey: "ivkeMode")
+        defaults.set(VisualSensitivity.balanced.rawValue, forKey: "ivkeSensitivity")
+        defaults.set(false, forKey: "ivkeOCR")
+        defaults.set(false, forKey: "ivkeTimestampTranscript")
         defaults.set(VisualImageFormat.png.rawValue, forKey: "ivkeFormat")
         defaults.set(999, forKey: "ivkeInterval")
         defaults.set(false, forKey: "ivkeZip")
         let custom = VisualOptions.saved(in: defaults)
-        precondition(custom.mode == .hybrid && custom.format == .png && custom.interval == 600 && !custom.zip)
+        precondition(custom.mode == .smart && custom.sensitivity == .balanced && custom.format == .png && custom.interval == 600 && !custom.recognizeText && !custom.timestampTranscript && !custom.zip)
         let black = VisualFingerprint(pixels: Array(repeating: 0, count: 64), words: ["intro"])
         let white = VisualFingerprint(pixels: Array(repeating: 255, count: 64), words: ["results"])
         var smart = VisualSelector(options: options(.smart))
@@ -104,6 +107,15 @@ enum VisualKnowledgeTests {
         let partial = await VisualKnowledgeEngine.processFiles([src, missing], destination: dest.path,
             options: options(.fixed, interval: 4, zip: false), whisperModel: nil) { _, _ in }
         precondition(partial.outputs.count == 1 && !partial.cancelled && partial.summary.contains("1 failed"))
+        precondition(!FileManager.default.fileExists(atPath: partial.outputs[0].appendingPathComponent(VisualKnowledgeEngine.sourceVideoFolder).path))
+        let copiedBatch = await VisualKnowledgeEngine.processFiles([src, missing], destination: dest.path,
+            options: options(.fixed, interval: 4, zip: false), whisperModel: nil, copySourceVideo: true) { _, _ in }
+        precondition(copiedBatch.outputs.count == 1 && copiedBatch.summary.contains("1 failed"))
+        let batchVideo = copiedBatch.outputs[0].appendingPathComponent("Source Video").appendingPathComponent(src.lastPathComponent)
+        let batchBytes = try Data(contentsOf: batchVideo)
+        precondition(batchBytes == original)
+        precondition(copiedBatch.outputs[0] != partial.outputs[0])
+        precondition(!FileManager.default.fileExists(atPath: copiedBatch.outputs[0].appendingPathComponent("AI-Knowledge-Feed-Package.zip").path))
         let failed = await VisualKnowledgeEngine.processFiles([missing], destination: dest.path,
             options: options(.fixed, interval: 4, zip: false), whisperModel: nil) { _, _ in }
         precondition(failed.outputs.isEmpty && !failed.cancelled && failed.summary.contains("1 failed"))
@@ -203,7 +215,7 @@ enum VisualKnowledgeTests {
         let autoOptions = VisualOptions(mode: .fixed, sensitivity: .balanced, interval: 2, format: .jpeg,
             recognizeText: false, timestampTranscript: true, zip: true)
         let auto = try await VisualKnowledgeEngine.extract(video: autoVideo, destination: dest.path,
-            options: autoOptions, whisperModel: nil, generateMissingTranscript: false, automatic: true) { _, _ in }
+            options: autoOptions, whisperModel: nil, generateMissingTranscript: false, automatic: true, copySourceVideo: true) { _, _ in }
         precondition(auto.deletingLastPathComponent().resolvingSymlinksInPath() == autoItem.resolvingSymlinksInPath())
         let autoManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: auto.appendingPathComponent("snapshot-index.json")))
         precondition(autoManifest.transcriptStatus.contains("no repeat transcription"))
@@ -211,6 +223,7 @@ enum VisualKnowledgeTests {
         let autoBytes = try Data(contentsOf: auto.appendingPathComponent("transcript.md"))
         precondition(autoBytes == Data("Existing plain transcript".utf8))
         precondition(FileManager.default.fileExists(atPath: autoVideo.path))
+        precondition(!FileManager.default.fileExists(atPath: auto.appendingPathComponent("Source Video").path))
         // A valid new pair is reused with no model installed; the exact stored cues enter the ZIP as Markdown.
         let pairedItem = dest.appendingPathComponent("YouTube/PairedReuse")
         try FileManager.default.createDirectory(at: pairedItem, withIntermediateDirectories: true)
@@ -259,6 +272,22 @@ enum VisualKnowledgeTests {
         precondition(!FileManager.default.fileExists(atPath: manual.appendingPathComponent("transcript.md").path))
         let attributedURL = try String(contentsOf: manual.appendingPathComponent("source-url.txt"), encoding: .utf8)
         precondition(attributedURL.trimmingCharacters(in: .whitespacesAndNewlines) == attributed.reference)
+        // Explicit local copy preserves bytes, keeps the ZIP knowledge-only, and creates a new result.
+        let copied = try await VisualKnowledgeEngine.extract(video: external, destination: dest.path,
+            options: options(.fixed), whisperModel: nil, supplied: attributed, copySourceVideo: true) { _, _ in }
+        precondition(copied != manual)
+        let originalCopy = copied.appendingPathComponent("Source Video").appendingPathComponent(external.lastPathComponent)
+        let originalCopyBytes = try Data(contentsOf: originalCopy)
+        let externalBytes = try Data(contentsOf: external)
+        precondition(originalCopyBytes == original && externalBytes == original)
+        let copyManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: copied.appendingPathComponent("snapshot-index.json")))
+        precondition(copyManifest.note.contains("Original video copied locally"))
+        precondition(!FileManager.default.fileExists(atPath: manual.appendingPathComponent("Source Video").path))
+        let copiedExport = root.appendingPathComponent("copy-export")
+        try FileManager.default.createDirectory(at: copiedExport, withIntermediateDirectories: false)
+        try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", copied.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", copiedExport.path])
+        precondition(!FileManager.default.fileExists(atPath: copiedExport.appendingPathComponent("Source Video").path))
+        precondition(!FileManager.default.fileExists(atPath: copiedExport.appendingPathComponent(external.lastPathComponent).path))
         let secondLibrary = root.appendingPathComponent("second").appendingPathComponent(LibraryDestination.name)
         let cross = try await VisualKnowledgeEngine.extract(video: pairedVideo, destination: secondLibrary.path,
             options: autoOptions, whisperModel: nil) { _, _ in }
@@ -290,6 +319,6 @@ enum VisualKnowledgeTests {
         }
         let after = try Data(contentsOf: src)
         precondition(original == after)
-        print("Visual Knowledge tests passed (smart/fixed/hybrid, real synthetic video, chronological images, knowledge-only ZIP allowlist, PNG-to-JPEG export, Markdown cues and descriptions, input preservation, bounds).")
+        print("Visual Knowledge tests passed (smart/fixed/hybrid, real synthetic video, chronological images, knowledge-only ZIP allowlist, PNG-to-JPEG export, Markdown cues and descriptions, input preservation, fresh coverage defaults and saved preferences, verified opt-in copies outside knowledge ZIP, automatic copy suppression, bounds).")
     }
 }

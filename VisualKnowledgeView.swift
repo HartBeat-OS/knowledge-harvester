@@ -8,6 +8,8 @@ final class VisualKnowledgeModel: ObservableObject {
     @Published var attributions: [URL: LocalSourceAttribution] = [:]
     @Published var externalInputs: [URL] = []
     @Published var attributionExpanded = false
+    // Explicit consent for this manual run only; never persisted or used by automatic workflows.
+    @Published var copySourceVideo = false
     @Published var busy = false { didSet { if !busy { processing = nil } } }
     @Published private(set) var processing: ProcessingSession?
     @Published var status = "Choose existing video files to begin."
@@ -45,6 +47,7 @@ final class VisualKnowledgeModel: ObservableObject {
         do { library = try LibraryDestination.prepare(path: destination).path }
         catch { status = "Library unavailable: " + error.localizedDescription; return }
         let files = inputs
+        let copyVideo = !automatic && copySourceVideo
         let references = automatic ? [:] : attributions
         guard references.values.allSatisfy(\.valid) else { status = "Enter valid source names and HTTP(S) URLs, or leave them blank."; return }
         let model = options.timestampTranscript ? VideoModel.localWhisperModel() : nil
@@ -57,7 +60,7 @@ final class VisualKnowledgeModel: ObservableObject {
         }
         task = Task.detached(priority: .userInitiated) { [weak self] in
             let result = await VisualKnowledgeEngine.processFiles(files, destination: library, options: options,
-                                                                  whisperModel: model, session: session, generateMissingTranscript: !automatic, automatic: automatic, attributions: references, report: reporter)
+                                                                  whisperModel: model, session: session, generateMissingTranscript: !automatic, automatic: automatic, attributions: references, copySourceVideo: copyVideo, report: reporter)
             await self?.finish(result: result, automatic: automatic, openDestination: openDestination)
         }
     }
@@ -70,6 +73,7 @@ final class VisualKnowledgeModel: ObservableObject {
         let action = VisualCompletionPolicy.singleAction(outputs: result.outputs, automatic: automatic,
             cancelled: result.cancelled || Task.isCancelled, enabled: openDestination)
         busy = false
+        copySourceVideo = false
         task = nil
         switch action {
         case .some(.open(let folder)):
@@ -98,9 +102,9 @@ struct VisualKnowledgeView: View {
     let allowsManualSelection: Bool
     let showHowItWorks: Bool
     let onHowItWorks: () -> Void
-    @AppStorage("ivkeMode") private var mode: VisualMode = .smart
-    @AppStorage("ivkeSensitivity") private var sensitivity: VisualSensitivity = .balanced
-    @AppStorage("ivkeInterval") private var interval = 10
+    @AppStorage("ivkeMode") private var mode: VisualMode = VisualOptions.defaultMode
+    @AppStorage("ivkeSensitivity") private var sensitivity: VisualSensitivity = VisualOptions.defaultSensitivity
+    @AppStorage("ivkeInterval") private var interval = VisualOptions.defaultInterval
     @AppStorage("ivkeFormat") private var format: VisualImageFormat = .jpeg
     @AppStorage("ivkeOCR") private var recognizeText = true
     @AppStorage("ivkeTimestampTranscript") private var timestampTranscript = true
@@ -193,6 +197,10 @@ struct VisualKnowledgeView: View {
                     Text("Existing library transcripts and timed cues are reused. Older plain-only transcripts stay plain. A manual harvest can generate missing speech; automatic frame harvesting never retries transcription.").font(.caption).foregroundStyle(.secondary)
                     Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)", isOn: $zip)
                     Text("Manual harvests use the Intelligent Video Frame Harvester folder. Automatic harvests stay beside the acquired video. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
+                    if allowsManualSelection {
+                        Toggle("Copy original source video into the destination folder", isOn: $model.copySourceVideo)
+                            .help("Optional for this manual run only. Copies each original into its own package’s Source Video folder, outside the AI Feed ZIP. Requires additional storage; originals are never altered.")
+                    }
                     Toggle("Open destination folder after Step \(stepNumber)", isOn: $openDestination)
                         .help("Open the completed media folder or knowledge package in Finder after harvesting; Batch Mode opens its library only when finished.")
                 }.disabled(otherBusy || model.busy)

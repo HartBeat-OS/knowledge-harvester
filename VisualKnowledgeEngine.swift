@@ -220,6 +220,7 @@ enum VisualKnowledgeEngine {
     static func processFiles(_ files: [URL], destination: String, options: VisualOptions, whisperModel: String?,
                              session: ProcessingSession? = nil, generateMissingTranscript: Bool = true,
                              automatic: Bool = false, attributions: [URL: LocalSourceAttribution] = [:],
+                             copySourceVideo: Bool = false,
                              report: @escaping @Sendable (String, Double) async -> Void) async -> VisualBatchResult {
         var completed: [URL] = []
         var failures: [String] = []
@@ -237,7 +238,8 @@ enum VisualKnowledgeEngine {
             do {
                 let result = try await extract(video: file, destination: destination, options: options,
                                                whisperModel: whisperModel, session: session, generateMissingTranscript: generateMissingTranscript,
-                                                automatic: automatic, supplied: attributions[file] ?? .init(), progress: progress)
+                                                automatic: automatic, supplied: attributions[file] ?? .init(),
+                                                copySourceVideo: copySourceVideo, progress: progress)
                 completed.append(result)
             } catch is CancellationError { cancelled = true; break }
             catch { failures.append(file.lastPathComponent + ": " + error.localizedDescription) }
@@ -253,11 +255,36 @@ enum VisualKnowledgeEngine {
         if let capacity = try directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
            capacity < 512 * 1024 * 1024 { throw fail("Less than 512 MB of free space remains; choose a larger destination.") }
     }
+    // This is a local companion file, not part of the AI Feed ZIP. The caller stages
+    // the whole package in a private new directory and publishes it only on success.
+    static let sourceVideoFolder = "Source Video"
+    static func copyOriginalVideo(_ video: URL, into payload: URL) throws {
+        try Task.checkCancellation()
+        let values = try video.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size > 0 else {
+            throw fail("Original video is not a nonempty regular file.")
+        }
+        let reserve: Int64 = 512 * 1024 * 1024
+        if let capacity = try payload.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
+           capacity < reserve || capacity - reserve < Int64(size) {
+            throw fail("Not enough free space for the original video copy plus the 512 MB reserve. Choose a larger destination or uncheck the copy option.")
+        }
+        let directory = payload.appendingPathComponent(sourceVideoFolder, isDirectory: true)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: false)
+        let target = directory.appendingPathComponent(video.lastPathComponent)
+        try fm.copyItem(at: video, to: target)
+        try Task.checkCancellation()
+        let originalDigest = try LocalMediaOrigin.digestFile(video)
+        let copiedDigest = try LocalMediaOrigin.digestFile(target)
+        guard originalDigest == copiedDigest else { throw fail("Original video copy verification failed; package not published.") }
+    }
     static func extract(video: URL, destination: String, options: VisualOptions, whisperModel: String?,
                         session: ProcessingSession? = nil, generateMissingTranscript: Bool = true,
                         automatic: Bool = false, supplied: LocalSourceAttribution = .init(),
+                        copySourceVideo: Bool = false,
                         progress: @escaping @Sendable (String, Double) async -> Void) async throws -> URL {
         try Task.checkCancellation()
+        let shouldCopySourceVideo = !automatic && copySourceVideo
         let actualVideo = video.standardizedFileURL.resolvingSymlinksInPath()
         let values = try actualVideo.resourceValues(forKeys: [.isRegularFileKey])
         guard values.isRegularFile == true else { throw fail("Choose a regular local video file.") }
@@ -363,10 +390,10 @@ enum VisualKnowledgeEngine {
         session?.begin("Saving timestamped knowledge index")
         let manifest = VisualManifest(sourceFile: actualVideo.lastPathComponent, durationSeconds: duration, options: options,
             snapshots: records, transcriptStatus: transcriptStatus, rawSourceMetadataIncluded: copied,
-            note: "Heuristic visual-change sampling; not guaranteed to capture every slide. Actual frame times in seconds. Source metadata and generated transcripts are unverified. No original video/audio included.")
+            note: "Heuristic visual-change sampling; not guaranteed to capture every slide. Actual frame times in seconds. Source metadata and generated transcripts are unverified. " + (shouldCopySourceVideo ? "Original video copied locally in Source Video, outside the AI Feed ZIP." : "No original video/audio included."))
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(manifest).write(to: payload.appendingPathComponent("snapshot-index.json"), options: .withoutOverwriting)
-        var guide = "# AI Knowledge Package\n\n" + transcriptStatus + "\n\n" + attribution.markdown + "Use actual seconds in snapshot-index.json to align snapshots with available SRT cues. Review visual content against the original authorized video.\n\n"
+        var guide = "# AI Knowledge Package\n\n" + transcriptStatus + "\n\n" + attribution.markdown + (shouldCopySourceVideo ? "Original video copied locally in Source Video, outside the AI Feed ZIP.\n\n" : "") + "Use actual seconds in snapshot-index.json to align snapshots with available SRT cues. Review visual content against the original authorized video.\n\n"
         for record in records { guide += "- " + VisualPolicy.timecode(record.seconds) + " — [" + record.file + "](" + record.file + ") (" + record.reason + ")\n" }
         try Data(guide.utf8).write(to: payload.appendingPathComponent("knowledge-package.md"), options: .withoutOverwriting)
         if options.zip {
@@ -375,6 +402,12 @@ enum VisualKnowledgeEngine {
             let archive = try createKnowledgeArchive(payload: payload, scratch: scratch, records: records,
                                                      transcriptStatus: transcriptStatus, duration: duration, attribution: attribution, session: session)
             try fm.moveItem(at: archive, to: payload.appendingPathComponent(archive.lastPathComponent))
+        }
+        try Task.checkCancellation()
+        if shouldCopySourceVideo {
+            session?.begin("Copying and verifying original source video")
+            await progress("Copying and verifying original source video…", 0.97)
+            try copyOriginalVideo(actualVideo, into: payload)
         }
         try Task.checkCancellation()
         session?.begin("Saving completed knowledge package")
