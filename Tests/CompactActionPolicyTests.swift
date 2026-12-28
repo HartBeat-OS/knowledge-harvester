@@ -7,6 +7,13 @@ struct CompactActionPolicyTests {
         guard let defaults = UserDefaults(suiteName: suite) else { fatalError("Cannot create test preferences") }
         defer { defaults.removePersistentDomain(forName: suite) }
         precondition(KnowledgeAction.restored(from: defaults) == .download)
+        precondition(CompactHeaderPreference.expanded(in: defaults))
+        CompactHeaderPreference.remember(false, in: defaults)
+        precondition(!CompactHeaderPreference.expanded(in: defaults))
+        precondition(KnowledgeAction.restored(from: defaults) == .download)
+        CompactHeaderPreference.remember(true, in: defaults)
+        precondition(CompactHeaderPreference.expanded(in: defaults))
+        print("Compact header preference tests passed (default expanded, remembered collapse/expand, no mode change).")
         precondition(KnowledgeAction.allCases == [.download, .video, .local, .audio, .screenshot, .localVisual])
         precondition(!KnowledgeAction.automaticVisualEnabled(in: defaults))
         defaults.set(true, forKey: KnowledgeAction.automaticVisualKey)

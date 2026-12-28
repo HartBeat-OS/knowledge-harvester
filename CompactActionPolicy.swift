@@ -11,6 +11,19 @@ enum DirectDownloadActionPolicy {
     }
 }
 
+// The header is a presentation preference, independent of harvesting mode.
+enum CompactHeaderPreference {
+    static let key = "hartbeatKnowledgeHeaderExpanded"
+
+    static func expanded(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: key) as? Bool ?? true
+    }
+
+    static func remember(_ expanded: Bool, in defaults: UserDefaults = .standard) {
+        defaults.set(expanded, forKey: key)
+    }
+}
+
 enum KnowledgeAction: String, CaseIterable, Identifiable {
     case download, video, local, audio, screenshot, localVisual
     var showsDirectDownloadSetup: Bool { self == .download }

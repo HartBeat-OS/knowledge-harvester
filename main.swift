@@ -1538,6 +1538,9 @@ enum MainPanel: String, Identifiable {
 @MainActor
 final class CompactPresentation: ObservableObject {
     @Published var selected: KnowledgeAction
+    @Published var headerExpanded = CompactHeaderPreference.expanded() {
+        didSet { CompactHeaderPreference.remember(headerExpanded) }
+    }
     @Published var setupExpanded: Bool
     @Published var destinationExpanded = false
     @Published var fitGeometry = MainWindowFitGeometry()
@@ -1593,7 +1596,7 @@ struct ContentView: View {
 
     private var windowFitLayout: MainWindowFitLayout {
         MainWindowFitLayout(action: activeAction,
-                            sections: [presentation.batchMode, presentation.destinationExpanded,
+                            sections: [presentation.headerExpanded, presentation.batchMode, presentation.destinationExpanded,
                                        presentation.setupExpanded, presentation.menuExpanded, presentation.donationExpanded,
                                        showsVisualExtraction, presentation.visualExpanded, visualKnowledge.attributionExpanded,
                                        creatorLibrary.expanded, creatorLibrary.previewExpanded],
@@ -1740,55 +1743,21 @@ struct ContentView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 4) {
-                VStack(spacing: 8) {
-                    FeedbackInvitationButton { openInformation(.feedback) }.disabled(appBusy)
-                    HartBeatLogo().frame(width: 220, height: 81)
+            if presentation.headerExpanded {
+                expandedHeaderBranding
+                    .overlay(alignment: .topLeading) { headerDisclosure }
+            } else {
+                HStack(spacing: 8) {
+                    headerDisclosure
+                    HartBeatLogo().frame(width: 180, height: 58)
                         .buttonStyle(.plain)
                         .modifier(InvitationHotSurface())
+                    Text("Knowledge Harvester")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
-                .frame(width: 220)
-                Spacer(minLength: 4)
-                Button { invitationWindow.show() } label: {
-                    KnowledgeMultitoolBadge()
-                        .frame(width: 80, height: 104)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .modifier(InvitationHotSurface())
-                .help("Your Invitation to Build a Better AI Future")
-                .accessibilityLabel("Open the HartBeat OS invitation")
-                .disabled(appBusy)
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 4) {
-                    Button { openInformation(.shareApp) } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 24, weight: .medium))
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .modifier(InvitationHotSurface())
-                    .help("Share This FREE App")
-                    .accessibilityLabel("Share This FREE App")
-                    .disabled(appBusy)
-                    .padding(.bottom, 8)
-                    Link(destination: HarvesterBrand.githubRepository) {
-                        Text("HartBeat OS\nKnowledge Harvester")
-                            .font(.title3.bold())
-                            .foregroundStyle(.primary)
-                            .multilineTextAlignment(.trailing)
-                            .padding(.horizontal, 3)
-                            .padding(.vertical, 2)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .modifier(InvitationHotSurface())
-                    .help("Visit the Knowledge Harvester public GitHub repository")
-                    .accessibilityLabel("HartBeat OS Knowledge Harvester")
-                    .accessibilityHint("Opens the public GitHub repository in your browser.")
-                    Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                }.layoutPriority(1)
             }
             // Keep the global controls on their own row so the extra button fits
             // even at the existing 560-point minimum, without squeezing branding.
@@ -1812,6 +1781,75 @@ struct ContentView: View {
             if presentation.menuExpanded && !appBusy {
                 modeChoices
             }
+        }
+    }
+
+    // Keep the disclosure independent of the website link and global controls.
+    // It changes presentation only; no acquisition action or mode is selected.
+    private var headerDisclosure: some View {
+        Button {
+            presentation.headerExpanded.toggle()
+        } label: {
+            Image(systemName: presentation.headerExpanded ? "chevron.down" : "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 12, height: 14)
+        }
+        .buttonStyle(UtilityHoverButtonStyle())
+        .accessibilityLabel(presentation.headerExpanded ? "Collapse header" : "Expand header")
+        .accessibilityValue(presentation.headerExpanded ? "Expanded" : "Collapsed")
+        .help(presentation.headerExpanded ? "Collapse header for a compact view" : "Expand full header")
+    }
+
+    private var expandedHeaderBranding: some View {
+        HStack(alignment: .center, spacing: 4) {
+            VStack(spacing: 8) {
+                FeedbackInvitationButton { openInformation(.feedback) }.disabled(appBusy)
+                HartBeatLogo().frame(width: 220, height: 81)
+                    .buttonStyle(.plain)
+                    .modifier(InvitationHotSurface())
+            }
+            .frame(width: 220)
+            Spacer(minLength: 4)
+            Button { invitationWindow.show() } label: {
+                KnowledgeMultitoolBadge()
+                    .frame(width: 80, height: 104)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .modifier(InvitationHotSurface())
+            .help("Your Invitation to Build a Better AI Future")
+            .accessibilityLabel("Open the HartBeat OS invitation")
+            .disabled(appBusy)
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 4) {
+                Button { openInformation(.shareApp) } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 24, weight: .medium))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(InvitationHotSurface())
+                .help("Share This FREE App")
+                .accessibilityLabel("Share This FREE App")
+                .disabled(appBusy)
+                .padding(.bottom, 8)
+                Link(destination: HarvesterBrand.githubRepository) {
+                    Text("HartBeat OS\nKnowledge Harvester")
+                        .font(.title3.bold())
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.trailing)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 2)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(InvitationHotSurface())
+                .help("Visit the Knowledge Harvester public GitHub repository")
+                .accessibilityLabel("HartBeat OS Knowledge Harvester")
+                .accessibilityHint("Opens the public GitHub repository in your browser.")
+                Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            }.layoutPriority(1)
         }
     }
 

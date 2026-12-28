@@ -96,6 +96,12 @@ struct MainWindowFitPolicyTests {
         intent.verifyAfterFit()
         precondition(!intent.update(enabled: true, suspended: true, layout: "busy"))
         precondition(!intent.update(enabled: true, suspended: false, layout: "busy") && !intent.ready)
+        precondition(intent.update(enabled: true, suspended: false, layout: "headerExpanded"))
+        intent.cancel()
+        precondition(intent.update(enabled: true, suspended: false, layout: "headerCollapsed"))
+        intent.cancel()
+        precondition(!intent.update(enabled: true, suspended: false, layout: "headerCollapsed"))
+        precondition(!intent.update(enabled: false, suspended: false, layout: "headerExpanded"))
         print("Main window fit tests passed (default, persistence, grow/shrink, full body/viewport/footer reservation, actual overhead, bounded verification, width/top preservation, screen bounds, manual cancellation, busy/sheet suspension and no repeated fits).")
     }
 }

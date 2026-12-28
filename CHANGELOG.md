@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10906)
+# v1.8.4 RC9 — development candidate (build 10907)
+
+- RC9 build 10907: add a separate expanded/down and compact/right header disclosure. The original full branding stays intact; compact branding shows the linked HartBeat OS logo and Knowledge Harvester text alongside it, with the existing global controls directly below. Expanded by default; remember preference separately from selected mode. Integrate with existing optional automatic height fitting and busy suspension; preserve scrolling, fixed footer, controls, links, output and harvesting behavior.
 
 - RC9 build 10906: correct founder-reported under-fit in the compact/collapsed Local Video layout, applying the same sizing path across every single and Batch Mode. Measure the actual full natural body, scroll viewport and fixed footer; calculate real native overhead with the footer/chrome lower bound and two-point fitting clearance. One settled, grow-only verification can correct remaining under-fit, without loops or overriding manual resize/busy/full-screen guards. Keep the persistent footer, screen clamp, user-sized option, scroll behavior and all harvesting logic.
 

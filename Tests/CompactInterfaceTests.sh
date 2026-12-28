@@ -212,11 +212,30 @@ grep -Fq '.modifier(InvitationHotSurface())' <<< "$title_source"
 grep -Fq '.buttonStyle(.plain)' <<< "$title_source"
 grep -Fq '.help("Visit the Knowledge Harvester public GitHub repository")' <<< "$title_source"
 grep -A1 -F '.accessibilityHint("Opens the public GitHub repository in your browser.")' <<< "$header_source" | grep -Fq 'Text(hartBeatVideoVersion)'
-test "$(grep -Fc '.modifier(InvitationHotSurface())' <<< "$header_source")" = 4
+expanded_branding=$(awk '/private var expandedHeaderBranding: some View/{f=1} /private var modeChoices: some View/{f=0} f' main.swift)
+test "$(grep -Fc '.modifier(InvitationHotSurface())' <<< "$expanded_branding")" = 4
+test "$(grep -Fc '.modifier(InvitationHotSurface())' <<< "$header_source")" = 5
+# Branding collapses independently; the compact row retains original logo and app name.
+compact_header=$(awk '/private var header: some View/{f=1} /\/\/ Keep the global controls on their own row/{f=0} f' main.swift)
+grep -Fq 'if presentation.headerExpanded {' <<< "$compact_header"
+grep -Fq 'expandedHeaderBranding' <<< "$compact_header"
+grep -Fq '.overlay(alignment: .topLeading) { headerDisclosure }' <<< "$compact_header"
+grep -Fq 'HartBeatLogo().frame(width: 180, height: 58)' <<< "$compact_header"
+grep -Fq 'Text("Knowledge Harvester")' <<< "$compact_header"
+! grep -Eq 'FeedbackInvitationButton|KnowledgeMultitoolBadge|hartBeatVideoVersion|openInformation\(\.shareApp\)' <<< "$compact_header"
+disclosure=$(awk '/private var headerDisclosure: some View/{f=1} /private var expandedHeaderBranding: some View/{f=0} f' main.swift)
+grep -Fq 'presentation.headerExpanded.toggle()' <<< "$disclosure"
+grep -Fq 'presentation.headerExpanded ? "chevron.down" : "chevron.right"' <<< "$disclosure"
+grep -Fq '.accessibilityLabel(presentation.headerExpanded ? "Collapse header" : "Expand header")' <<< "$disclosure"
+! grep -Eq 'executeSelected|\.download\(|beginScreenCapture|beginSystemAudioCapture|\.choose\(' <<< "$disclosure"
+grep -Fq '@Published var headerExpanded = CompactHeaderPreference.expanded()' main.swift
+grep -Fq 'didSet { CompactHeaderPreference.remember(headerExpanded) }' main.swift
+grep -Fq 'sections: [presentation.headerExpanded, presentation.batchMode' main.swift
+echo 'Collapsible branding header, original logo, remembered preference and structural fit trigger passed.' 
 echo 'Neutral feedback chooser routes, optional links, independent logo and repository-title hover checks passed.'
 
-# The six native utility buttons and platform menu use the same fill transition.
-test "$(grep -Fc '.buttonStyle(UtilityHoverButtonStyle())' main.swift)" = 6
+# The seven native utility buttons (including header disclosure) and platform menu use the same fill transition.
+test "$(grep -Fc '.buttonStyle(UtilityHoverButtonStyle())' main.swift)" = 7
 grep -A1 -F 'Button { presentation.panel = .settings } label: { Label("Settings", systemImage: "gearshape") }' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
 grep -A2 -F 'Label("Change Mode",' main.swift | grep -Fq '.buttonStyle(UtilityHoverButtonStyle())'
 grep -A2 -F 'Label("Change Mode",' main.swift | grep -Fq '.disabled(appBusy)'
