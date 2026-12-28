@@ -154,7 +154,7 @@ final class CreatorLibraryModel: ObservableObject {
                                         try await VisualKnowledgeEngine.extract(video: committed.appendingPathComponent("video.mp4"),
                                             destination: visualDestination,
                                             options: visualOptions, whisperModel: VideoModel.localWhisperModel(),
-                                            session: session, reuseExistingTranscript: true) { _, _ in }
+                                            session: session, generateMissingTranscript: false, automatic: true) { _, _ in }
                                     }.value
                                     automaticPackagesSaved += 1
                                 } catch {

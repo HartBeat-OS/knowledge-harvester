@@ -32,23 +32,23 @@ grep -A8 -F 'if let page = captureHelpPage {' main.swift | grep -Fq 'openInforma
 grep -Fq 'case .localVisual: return .visualHowItWorks' main.swift
 grep -Fq 'showHowItWorks: presentation.batchMode || activeAction != .localVisual' main.swift
 grep -A6 -F 'if showHowItWorks {' VisualKnowledgeView.swift | grep -Fq 'Button(action: onHowItWorks)'
-action_source=$(awk '/private var actions: some View/{f=1} /private var donation: some View/{f=0} f' main.swift)
+action_source=$(awk '/private var actionControls: some View/{f=1} /private var urlVideoActionPanel: some View/{f=0} f' main.swift)
 grep -Fq 'if let page = captureHelpPage {' <<< "$action_source"
 grep -Fq 'Label("How It Works", systemImage: "info.circle")' <<< "$action_source"
 capture_help=$(awk '/enum CaptureHelpKind/{f=1} f' ProcessingProgressView.swift)
-for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'Apple ScreenCaptureKit' 'Stop Capture' 'Core Audio' 'audio-original.caf' 'Generate transcript (speech)' 'Logos, Graphics & Illustrations' 'Photos, People & Objects' 'Automatically copy screen shot to clipboard' 'existing clipboard is left untouched' '24 million pixels' 'No video, audio or transcript is generated'; do
+for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'Apple ScreenCaptureKit' 'Stop Capture' 'Core Audio' 'audio-original.caf' 'Generate transcript (speech)' 'Logos, Graphics & Illustrations' 'Photos, People & Objects' 'Automatically copy original screenshot to clipboard' 'existing clipboard is left untouched' '24 million pixels' 'No video, audio or transcript is generated'; do
     grep -Fq "$needle" <<< "$capture_help"
 done
 grep -A8 -F 'if activeAction == .download {' main.swift | grep -Fq 'openInformation(.urlVideoHowItWorks)'
 grep -A8 -F 'if activeAction == .download {' main.swift | grep -Fq '.disabled(appBusy)'
 url_help=$(awk '/struct URLVideoHelpView: View/{f=1} /enum CaptureHelpKind/{f=0} f' ProcessingProgressView.swift)
-for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'yt-dlp' 'FFprobe' 'English source captions' 'local Whisper' 'video.mp4' 'source-url.txt' 'Automatically Run Step 3 after video is harvested' 'Internet access is required' 'Do not bypass'; do
+for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' 'yt-dlp' 'FFprobe' 'English source captions' 'local Whisper' 'video.mp4' 'source-url.txt' 'Automatically Run Step 3 Harvesting Frames from Video' 'Internet access is required' 'Do not bypass'; do
     grep -Fq "$needle" <<< "$url_help"
 done
 grep -A8 -F 'if activeAction == .local {' main.swift | grep -Fq 'openInformation(.localTranscriptionHowItWorks)'
 grep -A8 -F 'if activeAction == .local {' main.swift | grep -Fq '.disabled(appBusy)'
 local_help=$(awk '/struct LocalTranscriptionHelpView: View/{f=1} /struct URLVideoHelpView: View/{f=0} f' ProcessingProgressView.swift)
-for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' '16 kHz mono WAV' 'Markdown transcript (.md)' 'MP3 (.mp3)' 'MPEG-4 (.mp4)' 'not a hard-coded format whitelist' 'Accuracy is not guaranteed' 'without overwriting'; do
+for needle in 'ScrollView {' '.padding(.trailing, 28)' '.keyboardShortcut(.cancelAction)' '16 kHz mono WAV' 'Markdown + timestamped SRT transcripts' 'MP3 (.mp3)' 'MPEG-4 (.mp4)' 'not a hard-coded format whitelist' 'Accuracy is not guaranteed' 'without overwriting'; do
     grep -Fq "$needle" <<< "$local_help"
 done
 grep -Fq 'case .instructions, .installation, .credits:' main.swift
@@ -69,7 +69,7 @@ grep -Fq '.onReceive(visualKnowledge.$busy) { if $0 { closeAuxiliaryWindows() } 
 grep -Fq '.onReceive(presentation.$panel) { if $0 != nil { closeAuxiliaryWindows() } }' main.swift
 grep -Fq '.onDisappear { closeAuxiliaryWindows() }' main.swift
 ! grep -Eq 'HelpSheet|HelpPresentation|presentation\.panel = \.(about|instructions|dependencies|installation)' main.swift
-help_source=$(awk '/struct BundledHelpView: View/{f=1} /private enum SettingsPanel/{f=0} f' main.swift)
+help_source=$(awk '/struct BundledHelpView: View/{f=1} /struct DownloaderSettingsView: View/{f=0} f' main.swift)
 dependencies_source=$(awk '/struct DependenciesView: View/{f=1} /^enum MainPanel/{f=0} f' main.swift)
 for source in "$help_source" "$dependencies_source"; do
     grep -Fq 'ScrollView {' <<< "$source"

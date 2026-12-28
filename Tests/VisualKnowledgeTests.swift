@@ -69,14 +69,17 @@ enum VisualKnowledgeTests {
         precondition(VisualCompletionPolicy.batchFolder(root: media, finished: true, packagesSaved: 0, enabled: true) == nil)
         precondition(VisualCompletionPolicy.batchFolder(root: media, finished: true, packagesSaved: 2, enabled: false) == nil)
         let initial = VisualOptions.saved(in: defaults)
-        precondition(initial.mode == .smart && initial.sensitivity == .balanced && initial.interval == 10 && initial.format == .jpeg)
+        precondition(initial.mode == .hybrid && initial.sensitivity == .detailed && initial.interval == 5 && initial.format == .jpeg)
         precondition(initial.recognizeText && initial.timestampTranscript && initial.zip)
-        defaults.set(VisualMode.hybrid.rawValue, forKey: "ivkeMode")
+        defaults.set(VisualMode.smart.rawValue, forKey: "ivkeMode")
+        defaults.set(VisualSensitivity.balanced.rawValue, forKey: "ivkeSensitivity")
+        defaults.set(false, forKey: "ivkeOCR")
+        defaults.set(false, forKey: "ivkeTimestampTranscript")
         defaults.set(VisualImageFormat.png.rawValue, forKey: "ivkeFormat")
         defaults.set(999, forKey: "ivkeInterval")
         defaults.set(false, forKey: "ivkeZip")
         let custom = VisualOptions.saved(in: defaults)
-        precondition(custom.mode == .hybrid && custom.format == .png && custom.interval == 600 && !custom.zip)
+        precondition(custom.mode == .smart && custom.sensitivity == .balanced && custom.format == .png && custom.interval == 600 && !custom.recognizeText && !custom.timestampTranscript && !custom.zip)
         let black = VisualFingerprint(pixels: Array(repeating: 0, count: 64), words: ["intro"])
         let white = VisualFingerprint(pixels: Array(repeating: 255, count: 64), words: ["results"])
         var smart = VisualSelector(options: options(.smart))
@@ -99,11 +102,20 @@ enum VisualKnowledgeTests {
         let src = root.appendingPathComponent("test.mp4")
         try await makeVideo(src)
         let original = try Data(contentsOf: src)
-        let dest = root.appendingPathComponent("library")
+        let dest = root.appendingPathComponent(LibraryDestination.name)
         let missing = root.appendingPathComponent("missing.mp4")
         let partial = await VisualKnowledgeEngine.processFiles([src, missing], destination: dest.path,
             options: options(.fixed, interval: 4, zip: false), whisperModel: nil) { _, _ in }
         precondition(partial.outputs.count == 1 && !partial.cancelled && partial.summary.contains("1 failed"))
+        precondition(!FileManager.default.fileExists(atPath: partial.outputs[0].appendingPathComponent(VisualKnowledgeEngine.sourceVideoFolder).path))
+        let copiedBatch = await VisualKnowledgeEngine.processFiles([src, missing], destination: dest.path,
+            options: options(.fixed, interval: 4, zip: false), whisperModel: nil, copySourceVideo: true) { _, _ in }
+        precondition(copiedBatch.outputs.count == 1 && copiedBatch.summary.contains("1 failed"))
+        let batchVideo = copiedBatch.outputs[0].appendingPathComponent("Source Video").appendingPathComponent(src.lastPathComponent)
+        let batchBytes = try Data(contentsOf: batchVideo)
+        precondition(batchBytes == original)
+        precondition(copiedBatch.outputs[0] != partial.outputs[0])
+        precondition(!FileManager.default.fileExists(atPath: copiedBatch.outputs[0].appendingPathComponent("AI-Knowledge-Feed-Package.zip").path))
         let failed = await VisualKnowledgeEngine.processFiles([missing], destination: dest.path,
             options: options(.fixed, interval: 4, zip: false), whisperModel: nil) { _, _ in }
         precondition(failed.outputs.isEmpty && !failed.cancelled && failed.summary.contains("1 failed"))
@@ -125,15 +137,16 @@ enum VisualKnowledgeTests {
             for frame in index.snapshots { precondition(FileManager.default.fileExists(atPath: output.appendingPathComponent(frame.file).path)) }
         }
         // Exercise the complete export contract with legacy/local sidecars and PNG selection.
-        let item = dest.appendingPathComponent("TikTok/Test Creator/Example", isDirectory: true)
+        let item = dest.appendingPathComponent("TikTok/Example", isDirectory: true)
         try FileManager.default.createDirectory(at: item, withIntermediateDirectories: true)
         let managed = item.appendingPathComponent("video.mp4")
         try FileManager.default.copyItem(at: src, to: managed)
         let fixture: [String: String] = [
-            "transcript.md": "# Example transcript\n\nAuthentic fixture text.",
-            "hashtags.txt": "#Example\n",
-            "source-url.txt": "https://example.com/media\n",
-            "description.txt": "Slide description from the source.",
+            "transcript.md": "# Example transcript #Herme...\n\nAuthentic fixture text.",
+            "hashtags.txt": "#Example\n#HermesDesktop\n#AI\n#AItools\n#Herme\n",
+            "source-url.txt": "https://www.tiktok.com/@example/video/123\n",
+            "media-status.txt": "VIDEO_SAVED\n",
+            "description.txt": "Slide description from the source. #HermesDesktop #AI #AItools",
             "metadata.json": "{\"internal\":true}",
             "captions.srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
             "audio.mp3": "Fixture: not media to export.",
@@ -152,6 +165,8 @@ enum VisualKnowledgeTests {
                                        recognizeText: false, timestampTranscript: false, zip: true)
         let output = try await VisualKnowledgeEngine.extract(video: managed, destination: dest.path, options: pngOptions, whisperModel: nil) { _, _ in }
         precondition(output.standardizedFileURL.path != legacyFolder.standardizedFileURL.path)
+        precondition(output.deletingLastPathComponent().lastPathComponent == LocalMediaOrigin.frameFolder)
+        precondition(LocalMediaOrigin.inspect(managed).associatedFolder?.standardizedFileURL.resolvingSymlinksInPath() == item.standardizedFileURL.resolvingSymlinksInPath())
         let retainedLegacyBytes = try Data(contentsOf: legacyArchive)
         precondition(retainedLegacyBytes == legacyBytes)
         precondition(!FileManager.default.fileExists(atPath: output.appendingPathComponent("AI-Knowledge-Package.zip").path))
@@ -163,10 +178,16 @@ enum VisualKnowledgeTests {
         let expectedTop = Set(["transcript.md", "transcript-timestamped.md", "description.md", "hashtags.txt", "source-url.txt", "knowledge-package.md", "Snapshots"])
         let top = try FileManager.default.contentsOfDirectory(atPath: exported.path)
         precondition(Set(top) == expectedTop)
-        for name in ["transcript.md", "hashtags.txt", "source-url.txt"] {
+        for name in ["transcript.md", "source-url.txt"] {
             let bytes = try Data(contentsOf: exported.appendingPathComponent(name))
             precondition(bytes == Data(fixture[name]!.utf8))
         }
+        let cleanTagBytes = Data("#Example\n#HermesDesktop\n#AI\n#AItools\n".utf8)
+        let exportedTags = try Data(contentsOf: exported.appendingPathComponent("hashtags.txt"))
+        let localTags = try Data(contentsOf: output.appendingPathComponent("hashtags.txt"))
+        let originalTags = try Data(contentsOf: item.appendingPathComponent("hashtags.txt"))
+        precondition(exportedTags == cleanTagBytes && localTags == cleanTagBytes)
+        precondition(originalTags == Data(fixture["hashtags.txt"]!.utf8))
         let markdown = try String(contentsOf: exported.appendingPathComponent("transcript-timestamped.md"), encoding: .utf8)
         precondition(markdown.contains("00:00:00,000 --> 00:00:02,000") && markdown.contains("Authentic fixture cue."))
         let description = try String(contentsOf: exported.appendingPathComponent("description.md"), encoding: .utf8)
@@ -185,7 +206,7 @@ enum VisualKnowledgeTests {
         for name in ["metadata.json", "captions.srt", "description.txt", "snapshot-index.json"] {
             precondition(FileManager.default.fileExists(atPath: output.appendingPathComponent(name).path))
         }
-        // Automatic extraction must not invoke Whisper again for an existing plain transcript.
+        // Manual and automatic extraction share the same reuse policy for legacy plain transcripts.
         let autoItem = dest.appendingPathComponent("AutomaticReuse")
         try FileManager.default.createDirectory(at: autoItem, withIntermediateDirectories: false)
         let autoVideo = autoItem.appendingPathComponent("video.mp4")
@@ -194,13 +215,102 @@ enum VisualKnowledgeTests {
         let autoOptions = VisualOptions(mode: .fixed, sensitivity: .balanced, interval: 2, format: .jpeg,
             recognizeText: false, timestampTranscript: true, zip: true)
         let auto = try await VisualKnowledgeEngine.extract(video: autoVideo, destination: dest.path,
-            options: autoOptions, whisperModel: nil, reuseExistingTranscript: true) { _, _ in }
+            options: autoOptions, whisperModel: nil, generateMissingTranscript: false, automatic: true, copySourceVideo: true) { _, _ in }
+        precondition(auto.deletingLastPathComponent().resolvingSymlinksInPath() == autoItem.resolvingSymlinksInPath())
         let autoManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: auto.appendingPathComponent("snapshot-index.json")))
         precondition(autoManifest.transcriptStatus.contains("no repeat transcription"))
         precondition(FileManager.default.fileExists(atPath: auto.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path))
         let autoBytes = try Data(contentsOf: auto.appendingPathComponent("transcript.md"))
         precondition(autoBytes == Data("Existing plain transcript".utf8))
         precondition(FileManager.default.fileExists(atPath: autoVideo.path))
+        precondition(!FileManager.default.fileExists(atPath: auto.appendingPathComponent("Source Video").path))
+        // A valid new pair is reused with no model installed; the exact stored cues enter the ZIP as Markdown.
+        let pairedItem = dest.appendingPathComponent("YouTube/PairedReuse")
+        try FileManager.default.createDirectory(at: pairedItem, withIntermediateDirectories: true)
+        try Data("https://www.youtube.com/watch?v=example\n".utf8).write(to: pairedItem.appendingPathComponent("source-url.txt"))
+        try Data("VIDEO_SAVED\n".utf8).write(to: pairedItem.appendingPathComponent("media-status.txt"))
+        let pairedVideo = pairedItem.appendingPathComponent("video.mp4")
+        try FileManager.default.copyItem(at: src, to: pairedVideo)
+        let pairCues = "1\n00:00:00,000 --> 00:00:02,000\nFixture speech.\n"
+        let pair = try SpeechTranscript(text: "Fixture speech.", cues: pairCues)
+        try pair.save(markdown: "# Transcript\n\nFixture speech.", to: pairedItem.appendingPathComponent("transcript.md"))
+        let paired = try await VisualKnowledgeEngine.extract(video: pairedVideo, destination: dest.path,
+            options: autoOptions, whisperModel: nil) { _, _ in }
+        let pairedManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: paired.appendingPathComponent("snapshot-index.json")))
+        precondition(pairedManifest.transcriptStatus.contains("Existing timestamped cues reused (no repeat transcription)"))
+        let pairedCues = try String(contentsOf: paired.appendingPathComponent("transcript-timestamped.srt"), encoding: .utf8)
+        precondition(pairedCues == pairCues)
+        let pairedExport = root.appendingPathComponent("paired-export")
+        try FileManager.default.createDirectory(at: pairedExport, withIntermediateDirectories: false)
+        try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", paired.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", pairedExport.path])
+        let pairedMarkdown = try String(contentsOf: pairedExport.appendingPathComponent("transcript-timestamped.md"), encoding: .utf8)
+        precondition(pairedMarkdown.contains("Fixture speech.") && pairedMarkdown.contains("00:00:00,000 --> 00:00:02,000"))
+        let missingItem = dest.appendingPathComponent("NoAutomaticRetry")
+        try FileManager.default.createDirectory(at: missingItem, withIntermediateDirectories: false)
+        let missingVideo = missingItem.appendingPathComponent("video.mp4")
+        try FileManager.default.copyItem(at: src, to: missingVideo)
+        let noRetry = try await VisualKnowledgeEngine.extract(video: missingVideo, destination: dest.path,
+            options: autoOptions, whisperModel: "/must-not-run", generateMissingTranscript: false, automatic: true) { _, _ in }
+        let noRetryManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: noRetry.appendingPathComponent("snapshot-index.json")))
+        precondition(noRetryManifest.transcriptStatus.contains("No automatic retry after acquisition"))
+        precondition(!FileManager.default.fileExists(atPath: noRetry.appendingPathComponent("transcript.md").path))
+        // External Documents media: unknown by default even beside unrelated sidecars.
+        let docs = root.appendingPathComponent("Documents")
+        try FileManager.default.createDirectory(at: docs, withIntermediateDirectories: false)
+        let external = docs.appendingPathComponent("video.mp4")
+        try FileManager.default.copyItem(at: src, to: external)
+        try Data("unrelated transcript".utf8).write(to: docs.appendingPathComponent("transcript.md"))
+        try Data("https://www.instagram.com/reel/example/".utf8).write(to: docs.appendingPathComponent("source-url.txt"))
+        precondition(LocalMediaOrigin.inspect(external).associatedFolder == nil)
+        precondition(LocalMediaOrigin.inspect(external).attribution.display == "Local / Unknown")
+        precondition(!LocalSourceAttribution(label: "Instagram", reference: "https://youtube.com/watch?v=example").valid)
+        precondition(!LocalSourceAttribution(label: "", reference: "file:///private").valid)
+        let attributed = LocalSourceAttribution(label: "", reference: "https://www.instagram.com/reel/example/")
+        let manual = try await VisualKnowledgeEngine.extract(video: external, destination: dest.path,
+            options: options(.fixed), whisperModel: nil, supplied: attributed) { _, _ in }
+        precondition(manual.deletingLastPathComponent().lastPathComponent == LocalMediaOrigin.frameFolder)
+        precondition(!FileManager.default.fileExists(atPath: manual.appendingPathComponent("transcript.md").path))
+        let attributedURL = try String(contentsOf: manual.appendingPathComponent("source-url.txt"), encoding: .utf8)
+        precondition(attributedURL.trimmingCharacters(in: .whitespacesAndNewlines) == attributed.reference)
+        // Explicit local copy preserves bytes, keeps the ZIP knowledge-only, and creates a new result.
+        let copied = try await VisualKnowledgeEngine.extract(video: external, destination: dest.path,
+            options: options(.fixed), whisperModel: nil, supplied: attributed, copySourceVideo: true) { _, _ in }
+        precondition(copied != manual)
+        let originalCopy = copied.appendingPathComponent("Source Video").appendingPathComponent(external.lastPathComponent)
+        let originalCopyBytes = try Data(contentsOf: originalCopy)
+        let externalBytes = try Data(contentsOf: external)
+        precondition(originalCopyBytes == original && externalBytes == original)
+        let copyManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: copied.appendingPathComponent("snapshot-index.json")))
+        precondition(copyManifest.note.contains("Original video copied locally"))
+        precondition(!FileManager.default.fileExists(atPath: manual.appendingPathComponent("Source Video").path))
+        let copiedExport = root.appendingPathComponent("copy-export")
+        try FileManager.default.createDirectory(at: copiedExport, withIntermediateDirectories: false)
+        try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", copied.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", copiedExport.path])
+        precondition(!FileManager.default.fileExists(atPath: copiedExport.appendingPathComponent("Source Video").path))
+        precondition(!FileManager.default.fileExists(atPath: copiedExport.appendingPathComponent(external.lastPathComponent).path))
+        let secondLibrary = root.appendingPathComponent("second").appendingPathComponent(LibraryDestination.name)
+        let cross = try await VisualKnowledgeEngine.extract(video: pairedVideo, destination: secondLibrary.path,
+            options: autoOptions, whisperModel: nil) { _, _ in }
+        precondition(cross.path.contains(LocalMediaOrigin.frameFolder))
+        let crossCues = try String(contentsOf: cross.appendingPathComponent("transcript-timestamped.srt"), encoding: .utf8)
+        precondition(crossCues == pairCues)
+        // Exact byte identity, not the name or location, establishes reuse of separate local transcript exports.
+        let localRoot = dest.appendingPathComponent(LocalMediaOrigin.transcriptFolder)
+        try CreatorLibraryStorage.directory(localRoot)
+        let localJob = try LibraryDestination.createNumberedDirectory(in: localRoot, base: "video")
+        try pair.save(markdown: "# Transcript\n\nFixture speech.", to: localJob.appendingPathComponent("transcript.md"))
+        let digest = try LocalMediaOrigin.digestFile(external)
+        try LocalMediaOrigin.writeReceipt(in: localJob, digest: digest, attribution: attributed)
+        let reused = try await VisualKnowledgeEngine.extract(video: external, destination: dest.path,
+            options: autoOptions, whisperModel: nil) { _, _ in }
+        let reusedManifest = try JSONDecoder().decode(VisualManifest.self, from: Data(contentsOf: reused.appendingPathComponent("snapshot-index.json")))
+        precondition(reusedManifest.transcriptStatus.contains("no repeat transcription"))
+        let unrelated = docs.appendingPathComponent("another.mp4")
+        try Data("different bytes".utf8).write(to: unrelated)
+        let noMatch = try LocalMediaOrigin.matchingTranscript(for: unrelated, in: dest)
+        precondition(noMatch == nil)
+        let distinct = try LibraryDestination.createNumberedDirectory(in: localRoot, base: "video")
+        precondition(distinct.lastPathComponent == "video (2)")
         let managedAfter = try Data(contentsOf: managed)
         precondition(managedAfter == original)
         for (name, content) in fixture {
@@ -209,6 +319,6 @@ enum VisualKnowledgeTests {
         }
         let after = try Data(contentsOf: src)
         precondition(original == after)
-        print("Visual Knowledge tests passed (smart/fixed/hybrid, real synthetic video, chronological images, knowledge-only ZIP allowlist, PNG-to-JPEG export, Markdown cues and descriptions, input preservation, bounds).")
+        print("Visual Knowledge tests passed (smart/fixed/hybrid, real synthetic video, chronological images, knowledge-only ZIP allowlist, PNG-to-JPEG export, Markdown cues and descriptions, input preservation, fresh coverage defaults and saved preferences, verified opt-in copies outside knowledge ZIP, automatic copy suppression, bounds).")
     }
 }

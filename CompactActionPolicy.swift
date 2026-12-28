@@ -1,11 +1,38 @@
 import Foundation
 
+// The idle action either guides URL entry or starts the existing validated
+// download workflow. It never treats an invalid URL as permission to harvest.
+enum DirectDownloadActionPolicy {
+    static func validURL(_ text: String) -> Bool {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return false }
+        return true
+    }
+}
+
+// Each new main-window session starts expanded. Header visibility is
+// presentation-only and must never be restored from persistent preferences.
+struct CompactHeaderSession {
+    private(set) var expanded = true
+
+    mutating func toggle() { expanded.toggle() }
+}
+
 enum KnowledgeAction: String, CaseIterable, Identifiable {
     case download, video, local, audio, screenshot, localVisual
     var showsDirectDownloadSetup: Bool { self == .download }
-    var showsInlineAutomaticVisualOption: Bool { self == .video }
-    var selectedActionCaption: String { showsDirectDownloadSetup ? "Paste the video URL in Step 2, then click on the button below." : "2 > Click/tap on the button below" }
-    var showsVisualExtraction: Bool { self == .download || self == .video || self == .localVisual }
+    var showsScreenCaptureSetup: Bool { self == .video }
+    var showsLocalMediaSetup: Bool { self == .local }
+    var showsSystemAudioSetup: Bool { self == .audio }
+    var showsScreenShotSetup: Bool { self == .screenshot }
+    func showsVisualExtraction(automatic: Bool) -> Bool {
+        self == .localVisual || (supportsAutomaticVisualExtraction && automatic)
+    }
+    // Only a direct local-video workflow skips acquisition; Batch Mode still has Step 2.
+    func visualExtractionStepNumber(batchMode: Bool) -> Int {
+        !batchMode && self == .localVisual ? 2 : 3
+    }
     var supportsAutomaticVisualExtraction: Bool { self == .download || self == .video }
     static let automaticVisualKey = "ivkeAutomaticAfterVideo"
     static func automaticVisualEnabled(in defaults: UserDefaults = .standard) -> Bool {

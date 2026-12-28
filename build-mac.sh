@@ -19,6 +19,11 @@ cp "$ROOT/USER_GUIDE.md" "$ROOT/INSTALL_MAC.md" "$BUNDLE/Contents/Resources/"
 for document in LICENSE.txt USER_GUIDE.md INSTALL_MAC.md ThirdPartyNotices.txt HartBeatOS-Header.png HartBeatOS-KnowledgeMultitool.png HartBeatOS-CrowdBuild-Invitation.jpg HartBeatOS-Genie.webp HartBeatOS-Maestro.webp HartBeatOS-Beats-Army.webp HartBeatOS-In-Action.webp; do
   [[ -s "$BUNDLE/Contents/Resources/$document" ]] || { echo "Missing bundled resource: $document"; exit 1; }
 done
+for sample in "Test.mp3" "Test.aiff" "Expected Transcript.txt" "README.md"; do
+  cmp "$ROOT/Resources/Test Media/$sample" "$BUNDLE/Contents/Resources/Test Media/$sample"
+done
+printf '%s  %s\n' 'b0bb564df41eaf60c50d987823653d4e621613264aac249fc2369cd964afd998' "$BUNDLE/Contents/Resources/Test Media/Test.mp3" | /usr/bin/shasum -a 256 -c -
+printf '%s  %s\n' '9665a9e546022641cb6518179d5aa8662e8bd8e1239ddd1454ad0346486a2c80' "$BUNDLE/Contents/Resources/Test Media/Test.aiff" | /usr/bin/shasum -a 256 -c -
 cmp "$ROOT/LICENSE" "$BUNDLE/Contents/Resources/LICENSE.txt"
 cmp "$ROOT/USER_GUIDE.md" "$BUNDLE/Contents/Resources/USER_GUIDE.md"
 cmp "$ROOT/INSTALL_MAC.md" "$BUNDLE/Contents/Resources/INSTALL_MAC.md"
@@ -59,9 +64,15 @@ echo "=== Test branded library destination ==="
   -o "$STAGE/library-destination-tests"
 "$STAGE/library-destination-tests"
 mv "$STAGE/library-destination-tests" "$ROOT/build/library-destination-tests"
+echo "=== Test Whisper Model Manager frame layout ==="
+/usr/bin/xcrun swiftc -warnings-as-errors -parse-as-library -target arm64-apple-macos13.0 \
+  "$ROOT/WhisperWindowLayout.swift" "$ROOT/Tests/WhisperWindowLayoutTests.swift" \
+  -o "$STAGE/whisper-window-layout-tests"
+"$STAGE/whisper-window-layout-tests"
+mv "$STAGE/whisper-window-layout-tests" "$ROOT/build/whisper-window-layout-tests"
 echo "=== Test screenshot save and clipboard ==="
 /usr/bin/xcrun swiftc -warnings-as-errors -parse-as-library -target arm64-apple-macos13.0 \
-  "$ROOT/ScreenshotOutput.swift" "$ROOT/ScreenshotImageCodec.swift" "$ROOT/BackgroundRemoval.swift" "$ROOT/Tests/ScreenshotOutputTests.swift" \
+  "$ROOT/LibraryDestination.swift" "$ROOT/ScreenshotOutput.swift" "$ROOT/ScreenshotImageCodec.swift" "$ROOT/BackgroundRemoval.swift" "$ROOT/Tests/ScreenshotOutputTests.swift" \
   -o "$STAGE/screenshot-output-tests"
 "$STAGE/screenshot-output-tests"
 mv "$STAGE/screenshot-output-tests" "$ROOT/build/screenshot-output-tests"
@@ -83,6 +94,12 @@ echo "=== Test compact action preferences ==="
   -o "$STAGE/compact-action-tests"
 "$STAGE/compact-action-tests"
 mv "$STAGE/compact-action-tests" "$ROOT/build/compact-action-tests"
+echo "=== Test main window fit policy ==="
+/usr/bin/xcrun swiftc -warnings-as-errors -parse-as-library -target arm64-apple-macos13.0 \
+  "$ROOT/MainWindowFitPolicy.swift" "$ROOT/Tests/MainWindowFitPolicyTests.swift" \
+  -o "$STAGE/main-window-fit-tests"
+"$STAGE/main-window-fit-tests"
+mv "$STAGE/main-window-fit-tests" "$ROOT/build/main-window-fit-tests"
 echo "=== Test release update policy ==="
 /usr/bin/xcrun swiftc -warnings-as-errors -parse-as-library -target arm64-apple-macos13.0 \
   "$ROOT/ReleaseUpdatePolicy.swift" "$ROOT/Tests/ReleaseUpdatePolicyTests.swift" \
@@ -107,9 +124,14 @@ echo "=== Test source description and hashtags ==="
   -o "$STAGE/source-metadata-tests"
 "$STAGE/source-metadata-tests"
 mv "$STAGE/source-metadata-tests" "$ROOT/build/source-metadata-tests"
+echo "=== Test single-pass speech transcript outputs ==="
+/usr/bin/xcrun swiftc -warnings-as-errors -parse-as-library -target arm64-apple-macos13.0 \
+  "$ROOT/SpeechTranscript.swift" "$ROOT/Tests/SpeechTranscriptTests.swift" -o "$STAGE/speech-transcript-tests"
+"$STAGE/speech-transcript-tests"
+mv "$STAGE/speech-transcript-tests" "$ROOT/build/speech-transcript-tests"
 echo "=== Test Intelligent Video Frame Harvester ==="
 /usr/bin/xcrun swiftc -warnings-as-errors -parse-as-library -target arm64-apple-macos13.0 \
-  "$ROOT/ProcessingProgress.swift" "$ROOT/VisualKnowledgePolicy.swift" "$ROOT/VisualKnowledgeEngine.swift" "$ROOT/CreatorLibraryPolicy.swift" "$ROOT/CreatorLibraryStorage.swift" "$ROOT/Tests/VisualKnowledgeTests.swift" \
+  "$ROOT/ProcessingProgress.swift" "$ROOT/LibraryDestination.swift" "$ROOT/CaptureSource.swift" "$ROOT/LocalMediaProvenance.swift" "$ROOT/VisualKnowledgePolicy.swift" "$ROOT/VisualKnowledgeEngine.swift" "$ROOT/SourceMetadata.swift" "$ROOT/SpeechTranscript.swift" "$ROOT/CreatorLibraryPolicy.swift" "$ROOT/CreatorLibraryStorage.swift" "$ROOT/Tests/VisualKnowledgeTests.swift" \
   -o "$STAGE/visual-knowledge-tests"
 "$STAGE/visual-knowledge-tests"
 mv "$STAGE/visual-knowledge-tests" "$ROOT/build/visual-knowledge-tests"
@@ -122,8 +144,10 @@ echo "=== Check SwiftUI source compatibility ==="
 mv "$STAGE/processing-progress-tests" "$ROOT/build/processing-progress-tests"
 echo "=== Check compact interface source policy ==="
 /bin/bash "$ROOT/Tests/CompactInterfaceTests.sh"
+/bin/bash "$ROOT/Tests/WhisperModelManagerTests.sh"
 echo "=== Check illustrated Instructions ==="
 /bin/bash "$ROOT/Tests/IllustratedInstructionsTests.sh"
+/bin/bash "$ROOT/Tests/ReadableNamingTests.sh"
 echo "=== Check invitation branding ==="
 /bin/bash "$ROOT/Tests/InvitationBrandingTests.sh"
 echo "=== Check independent information windows ==="
@@ -142,20 +166,20 @@ echo "=== Test sharing invitation text ==="
 mv "$STAGE/share-invitation-tests" "$ROOT/build/share-invitation-tests"
 echo "=== Compile application (warnings are errors) ==="
 /usr/bin/xcrun swiftc -warnings-as-errors -O -parse-as-library -target arm64-apple-macos13.0 \
-  "$ROOT/main.swift" "$ROOT/ProcessingProgress.swift" "$ROOT/ProcessingProgressView.swift" "$ROOT/ShareInvitationPolicy.swift" "$ROOT/ShareInvitationView.swift" "$ROOT/InvitationBranding.swift" "$ROOT/IllustratedInstructions.swift" "$ROOT/LibraryDestination.swift" "$ROOT/VisualKnowledgePolicy.swift" "$ROOT/VisualKnowledgeEngine.swift" "$ROOT/VisualKnowledgeView.swift" "$ROOT/SourceMetadata.swift" "$ROOT/CreatorLibraryPolicy.swift" "$ROOT/CreatorLibraryStorage.swift" "$ROOT/CreatorLibraryEngine.swift" "$ROOT/CreatorLibraryView.swift" "$ROOT/CompactActionPolicy.swift" "$ROOT/ReleaseUpdatePolicy.swift" "$ROOT/ReleaseUpdateView.swift" "$ROOT/SystemAudioCapture.swift" "$ROOT/RecordingIndicatorPolicy.swift" "$ROOT/Capture.swift" "$ROOT/StillCapture.swift" "$ROOT/ScreenshotOutput.swift" "$ROOT/ScreenshotImageCodec.swift" "$ROOT/BackgroundRemoval.swift" "$ROOT/CaptureOptions.swift" "$ROOT/CaptureSource.swift" "$ROOT/RegionEditor.swift" "$ROOT/WhisperModelManager.swift" \
+  "$ROOT/main.swift" "$ROOT/MainWindowFitPolicy.swift" "$ROOT/MainWindowFitView.swift" "$ROOT/ProcessingProgress.swift" "$ROOT/ProcessingProgressView.swift" "$ROOT/ShareInvitationPolicy.swift" "$ROOT/ShareInvitationView.swift" "$ROOT/InvitationBranding.swift" "$ROOT/IllustratedInstructions.swift" "$ROOT/LibraryDestination.swift" "$ROOT/LocalMediaProvenance.swift" "$ROOT/VisualKnowledgePolicy.swift" "$ROOT/VisualKnowledgeEngine.swift" "$ROOT/SpeechTranscript.swift" "$ROOT/VisualKnowledgeView.swift" "$ROOT/SourceMetadata.swift" "$ROOT/CreatorLibraryPolicy.swift" "$ROOT/CreatorLibraryStorage.swift" "$ROOT/CreatorLibraryEngine.swift" "$ROOT/CreatorLibraryView.swift" "$ROOT/CompactActionPolicy.swift" "$ROOT/ReleaseUpdatePolicy.swift" "$ROOT/ReleaseUpdateView.swift" "$ROOT/SystemAudioCapture.swift" "$ROOT/RecordingIndicatorPolicy.swift" "$ROOT/Capture.swift" "$ROOT/StillCapture.swift" "$ROOT/ScreenshotOutput.swift" "$ROOT/ScreenshotImageCodec.swift" "$ROOT/BackgroundRemoval.swift" "$ROOT/CaptureOptions.swift" "$ROOT/CaptureSource.swift" "$ROOT/RegionEditor.swift" "$ROOT/WhisperModelManager.swift" "$ROOT/WhisperWindowLayout.swift" \
   -o "$BUNDLE/Contents/MacOS/HartBeatVideo"
 /usr/bin/plutil -lint "$ROOT/CaptureEntitlements.plist"
 /usr/bin/codesign --force --sign - --entitlements "$ROOT/CaptureEntitlements.plist" "$BUNDLE"
 /usr/bin/codesign --verify --strict --verbose=2 "$BUNDLE"
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$BUNDLE/Contents/Info.plist")
-[[ "$VERSION" == 1.8.3 ]]
+[[ "$VERSION" == 1.8.4 ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$BUNDLE/Contents/Info.plist")" == com.hartbeatos.videodownloader ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$BUNDLE/Contents/Info.plist")" == "HartBeat OS Knowledge Harvester" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleName' "$BUNDLE/Contents/Info.plist")" == "HartBeat OS Knowledge Harvester" ]]
 if /usr/libexec/PlistBuddy -c 'Print HartBeatReleaseCandidate' "$BUNDLE/Contents/Info.plist" >/dev/null 2>&1; then
-    echo "Stable build must not contain a release-candidate marker." >&2; exit 1
+  echo 'Stable bundle must not contain a release-candidate marker.' >&2; exit 1
 fi
-[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$BUNDLE/Contents/Info.plist")" == 10874 ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$BUNDLE/Contents/Info.plist")" == 10909 ]]
 [[ ! -e "$APP" ]]
 mv "$BUNDLE" "$APP"
 rmdir "$STAGE"

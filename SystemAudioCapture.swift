@@ -199,9 +199,9 @@ struct SystemAudioJob {
             session?.begin("Saving system audio transcript")
             let markdown = "# " + capture.title + "\n\nSource: " + capture.source.markdownName +
                 "\n\nCapture method: user-initiated system audio recording (no screen or microphone)." +
-                "\n\nTranscript source: Local whisper.cpp; machine-generated, not independently verified. Non-speech audio may not transcribe reliably.\n\n## Transcript\n\n" + words + "\n"
-            try markdown.write(to: folder.appendingPathComponent("transcript.md"), atomically: true, encoding: .utf8)
-            try capture.writeStatus("TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md", file: "transcript-status.txt")
+                "\n\nTranscript source: Local whisper.cpp; machine-generated, not independently verified. Non-speech audio may not transcribe reliably.\n\n## Transcript\n\n" + words.text + "\n"
+            try words.save(markdown: markdown, to: folder.appendingPathComponent("transcript.md"))
+            try capture.writeStatus("TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt", file: "transcript-status.txt")
             return "System audio and transcript saved."
         } catch {
             try capture.writeStatus("TRANSCRIPT_NOT_CREATED\n" + error.localizedDescription, file: "transcript-status.txt")

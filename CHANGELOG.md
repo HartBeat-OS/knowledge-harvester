@@ -1,3 +1,94 @@
+# v1.8.4 — stable source release (build 10909)
+
+- Promote founder-accepted RC9 build 10909 to stable metadata, retain functionality and existing permission/backup safeguards; version-match documentation and prepare a verified compiled signing-input archive through native CI. No Developer ID or notarized consumer installer is included.
+
+## v1.8.4 RC9 development history
+
+- RC9 build 10909: increase compact Knowledge Harvester title to 17-point bold and show the installed version/candidate and build as two right-aligned muted caption lines. Keep the 180×58-point logo and compact row height; allow the title to scale modestly to fit narrower windows. Expanded header and session-only collapse remain unchanged.
+
+- RC9 build 10908: always open the main header expanded to preserve visibility of the HartBeat OS website, invitation, sharing and feedback/review links. Collapse/expand is held only in the current main-window session, including across modes; ignore the previous persisted header preference without modifying it. All other preferences, compact branding, layout and automatic sizing remain unchanged.
+
+- RC9 build 10907: add a separate expanded/down and compact/right header disclosure. The original full branding stays intact; compact branding shows the linked HartBeat OS logo and Knowledge Harvester text alongside it, with the existing global controls directly below. Expanded by default; remember preference separately from selected mode. Integrate with existing optional automatic height fitting and busy suspension; preserve scrolling, fixed footer, controls, links, output and harvesting behavior.
+
+- RC9 build 10906: correct founder-reported under-fit in the compact/collapsed Local Video layout, applying the same sizing path across every single and Batch Mode. Measure the actual full natural body, scroll viewport and fixed footer; calculate real native overhead with the footer/chrome lower bound and two-point fitting clearance. One settled, grow-only verification can correct remaining under-fit, without loops or overriding manual resize/busy/full-screen guards. Keep the persistent footer, screen clamp, user-sized option, scroll behavior and all harvesting logic.
+
+- RC9 build 10905: fix the founder-reported clipping of Instructions and About in dynamic sizing. Keep both buttons in a non-scrolling bottom footer across dynamic/user-sized windows; give their full measured height (divider/buttons/padding) to the native fit calculation. The scrollable body yields when display space is limited. Preserve the default-on sizing preference, width, manual resize, scrolling, existing control actions/disabled states and all harvesting behavior.
+
+- RC9 build 10904: add default-on, remembered Settings preference “Automatically Resize Window to Fit Content.” Fit only the main window height on mode/section/layout changes, retaining width and top edge where possible and constraining height to the active display’s visible area. Uncheck to preserve the user-selected size. Manual sizing, native window controls and vertical scrolling remain available in both states; manual live resizing cancels pending fits. Suspend fitting during capture, processing and settings/model-manager activity; respect Reduce Motion. No changes to acquisition, package routing, permissions or dependencies.
+
+- RC9 build 10903: match the idle URL Video action and Change Mode choice in both normal bright lime and darker hover, even without a valid URL. Clicking with a missing or invalid HTTPS URL opens Step 2 and focuses the URL field, without initiating a harvest. Valid URLs pass through the existing guarded download workflow. Preserve busy disabled styling, capture Stop actions, the shared panels and all other modes.
+
+- RC9 build 10902: unify URL Video’s Change Mode choice, Direct download setup, URL video harvesting panel and enabled action in the existing lime-green color family. Derive panel background/header/border tints and chooser/action fill from one RGB source; preserve hover, readable labels and muted disabled state until a valid HTTPS URL is entered. Other mode colors, green Creator Library and all action, URL validation and harvesting behaviors unchanged.
+
+- RC9 build 10901: move Change Mode to a full-width global header control row between Batch Mode and Settings. Open the six colored choices immediately under the row; choosing remembers the mode and never starts work. Choosing from idle Batch Mode returns to Single Mode. Existing action buttons fill the mode panels, with How It Works retained in place. Keep chooser disabled during recording, processing and paused batch. Preserve existing branding, palette, window minimum and all harvesting logic.
+
+- RC9 build 10900: fresh Frame Harvester settings use Hybrid, Detailed, 5-second interval, OCR, JPEG, transcript if missing, ZIP and Finder opening enabled; existing saved settings remain untouched. Manual local-video runs offer an unchecked, per-run original source video copy in Source Video, verified against the original and never included in ZIP. Automatic acquisition never duplicates video. Existing duration/snapshot limits and accuracy notice remain.
+
+- RC9 build 10899: separate numbered Local Media and Intelligent Video Frame Harvester folders for manual jobs, independent of source location; automatic frame packages remain beside the acquisition. Retain known attribution, accept optional explicitly entered source metadata for external media, and reuse paired Local Media transcripts by exact media SHA-256 association. Preserve prior outputs and the knowledge-only ZIP allowlist.
+- RC9 build 10898: native resizable main window with vertical scrolling and pinned processing progress; replace fixed width, measured height and 650-point cap with a 560 × 540-point default and 560 × 320-point minimum, no app-imposed maximum. Mode/disclosure changes no longer force a window size. No harvesting or permissions changes.
+
+- RC9 build 10897: unify URL Video and Screen Capture automatic frame harvesting checkbox wording as “Automatically Run Step 3 Harvesting Frames from Video”. Shared preference, conditional Step 3 and Batch Mode wording/behavior unchanged.
+
+- RC9 build 10896: founder-requested Pay it forward wording explains why the app is offered FREE rather than hypothetically sold for hundreds of dollars, with potential (not guaranteed) productivity value in the thousands, and the future 11% contribution allocation to Ehsan’s Unity & Peace Mission. No payments enabled; amounts remain informational, existing Ehsan.ART link and free access unchanged.
+
+- RC9 build 10895: contextual purple Frame Harvester numbering. Direct Local Video displays Step 2 after Destination Parent Folder; URL, Screen Capture and video-output Batch Mode retain Step 3. The Finder checkbox follows the displayed step; preferences, capture, recognition and packaging are unchanged.
+
+- RC9 build 10894: group Screen Shot in a fixed pink numbered Step 2 Screen shot setup panel with “Click the button below to take a screenshot.” above the action while idle, Change and How It Works inside. Remove obsolete standalone Step 2 caption implementation; no change to direct Local Video, screenshot capture or clipboard behavior.
+- RC9 build 10893: group Podcast/Radio/System Audio Capture + Transcript in a fixed orange numbered Step 2 System audio capture setup panel with “Click the button below to start audio capturing.” above the action while idle, Change and How It Works inside. Hide instruction during recording or busy; Stop stays visible. No duplicate caption or automatic Step 3 option.
+- RC9 build 10892: group Local Media — Generate Transcript Only in a fixed numbered blue Step 2 Local media setup panel with “Click on the button below to start.” above the action when idle, Change and How It Works inside, no duplicate caption or automatic Step 3 option. No processing or permission changes.
+- RC9 build 10891: add “Click the button below to start screen capturing.” immediately above the red action button when idle. Hide during recording or busy; retain Stop and existing global removal of generic idle download status.
+- RC9 build 10890: retain only the original brief instruction immediately above the URL Video action in its green panel; remove both redundant idle messages and the conditional URL-form helper. No change to URL validation, processing, or opt-in Step 3.
+- RC9 build 10889: replace the technical HTTPS hint with a plain-language instruction beside the URL field, changing it to a clear harvesting instruction once a complete URL is entered. No generic idle status, duplicate instructions, or acquisition logic changes.
+- RC9 build 10888: keep URL input and platform in numbered green Step 2; place URL Video action, Change, help and automatic Step 3 checkbox together in a separate matching green-bordered action panel. Move conditional HTTPS guidance into the URL setup, remove generic idle download status, retain real processing/error/completion messages. Screen Capture red panel unchanged.
+- RC9 build 10887: group the Screen Capture action, Change and help controls, and automatic Step 3 checkbox inside a single fixed red-bordered numbered Step 2 setup panel, keeping the Stop control visible during recording. URL setup and other actions unchanged.
+- Revised RC9 build 10886: exclude visibly clipped trailing hashtags in extractor titles/descriptions (ASCII or Unicode ellipsis) unless independently present as complete source tags. New Step 3 packages remove a corroborated clipped token from legacy sidecars without changing original files or earlier ZIPs; preserve genuine short tags and ambiguous legacy entries.
+- Make Step 3 opt-in for URL Video and Screen Capture; direct Local Video skips the numbered Step 2 instruction but retains action navigation. Screen Capture checkbox reads “Automatically Run Step 3 Harvesting Frames from Video” (build 10885). Automatic acquisition uses the saved video, not a stale manually selected file. Batch Mode retains its existing controls.
+- Group video count and filenames at the top of Step 3.
+- Revised RC9 build 10884: one Whisper recognition pass writes both Markdown and SRT in URL, local media, screen/system audio, batch and Step 3 workflows. Source captions generate a matching pair without Whisper. Step 3 reuses existing library transcripts/cues; legacy plain-only text is kept without retranscription. Automatic Step 3 never retries failed/missing speech recognition; manual generation is available when no transcript exists. Paired outputs preserve earlier files.
+- Remove estimated human time saved from the shared live progress view; retain elapsed, duration, measured progress and reliable stage estimates.
+- Display the installed bundle version/candidate/build in the main header.
+- Add mutually exclusive original/transparent PNG clipboard choices; preserve existing preference, originals and failure reporting. No transparent fallback; explain segmentation limitations and first-use permissions.
+- Microphone source inspection confirms explicit access is gated by enabled recording narration. The OS prompt reported during media selection remains a GUI investigation; do not require a microphone for local file transcription.
+- Development candidate only. Stable release and RC8 source remain unchanged.
+
+# v1.8.4 RC8 — development candidate (build 10882)
+
+- Fix the RC7 small-display clipping regression by replacing the nested model-manager sheet with a movable, resizable native window.
+- Fit the frame to the visible screen on display changes. Scroll hardware, model list, progress and expanded Advanced Options; keep Verify & Use/Download and Close/Cancel in a fixed footer.
+- Return to Settings after safe dismissal or successful existing-model activation. Prevent concurrent harvesting while the manager is open; preserve the running-operation close guard.
+- Keep RC7 readable naming and bundled test media. Public stable remains v1.8.3.
+
+# v1.8.4 RC7 — development candidate (build 10881)
+
+- Use readable titles for new direct-download and local-media folders, with (2), (3), etc. for collisions; never reuse prior direct-download folders. Preserve the extractor source ID in a sidecar when available.
+- Use capture date/time and numbered stems for new screenshots; keep all selected derivatives together. Use transcript (2).md and numbered captions for duplicate outputs. Existing artifacts remain intact.
+- Bundle original MP3 and AIFF speech samples, reference wording and a first-time installation test linked in the in-app setup guide.
+- Retain RC6 model-manager and hover improvements. Candidate only; public stable remains v1.8.3.
+
+# v1.8.4 RC6 — development candidate (build 10880)
+
+- Whisper Model Manager: automatically dismiss after successful verification and activation of an already installed listed model; errors remain visible. Rename Done to Close. Move automatic discovery and existing file selection into collapsed Advanced Options with descriptive labels. Preserve download approval, existing model selection, verification, and file handling. Update version-matched setup and in-app instructions.
+
+# v1.8.4 RC5 — development candidate (build 10879)
+
+- Use a deeper lime green and rich orange on hover for URL Video + Audio + Transcript and Podcast/Radio/System Audio Capture + Transcript. Keep the normal colors, black labels, icons/checkmarks and the other four action hover shades unchanged. Both the main selected action and its menu row share the same appearance. Preserve the 0.10-second transition, disabled state and Reduce Motion; no new highlight outline, resize or action changes.
+
+# v1.8.4 RC4 — development candidate (build 10878)
+
+- Extend the existing gold utility-button hover treatment to Destination Parent Folder’s Choose…, URL Paste/Clear and the platform selector. Keep the existing platform selection binding and choices in a native menu, retain the same 146-point control allocation, and show the current platform on its custom label. No hover activation, added highlight box or changes to destination/download behavior. Honor disabled state and Reduce Motion.
+
+# v1.8.4 RC3 — development candidate (build 10877)
+
+- Colored expandable section headers (including Creator Library and its preview), the selected action and all six action menu buttons transition their own fill on hover in 0.10 seconds. Strengthen section tints; brighten black-ink action colors and deepen white-ink colors to preserve readability. No additional outline, sizing change or automatic selection. Respect disabled state and Reduce Motion. Keep RC1/RC2 header and utility button behavior.
+
+# v1.8.4 RC2 — development candidate (build 10876)
+
+- Settings, Change/Close, Instructions and About change their own compact button fill from the normal neutral color to gold on hover, with a contrasting label and a 0.10-second transition. No separate highlight box, outline or size change on hover. Disabled buttons remain muted; Reduced Motion removes the transition. Preserve the RC1 header links and all actions.
+
+# v1.8.4 RC1 — development candidate (build 10875)
+
+- Reuse the existing gold hover highlight and pointing-hand cursor for the main header logo and clickable application title. Preserve the logo homepage destination; open the official public project repository from the title. The version is separate and not clickable. No harvesting changes.
+
 # v1.8.3 — stable source edition (build 10874)
 
 - Promote founder-approved RC20 to stable. Include RC1–RC20 improvements: contextual help for all six actions, measured processing feedback, Intelligent Video Frame Harvester and optional automated Step 3, remembered Finder opening, new AI-Knowledge-Feed-Package.zip filename, clearer mode-specific controls, and refined HartBeat OS invitation and header.

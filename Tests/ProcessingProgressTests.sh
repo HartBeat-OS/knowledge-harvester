@@ -25,7 +25,8 @@ grep -Fq 'mv "$STAGE/processing-progress-tests" "$ROOT/build/processing-progress
 for needle in 'One sample per second is not one saved image per second' '108,000' '3,600' '40–80' '63–67 min' '56–60 minutes' 'not a measured benchmark' 'Choose your sensitivity' '2,000 saved snapshots'; do
     grep -Fq "$needle" ProcessingProgressView.swift
 done
-grep -Fq 'Est. human time saved' ProcessingProgressView.swift
+! grep -Fq 'Est. human time saved' ProcessingProgressView.swift
+! grep -Fq 'state.estimatedManualTimeSaved' ProcessingProgressView.swift
 grep -Fq 'manualComparison: .viewing' VisualKnowledgeEngine.swift
 grep -Fq 'manualComparison: .listening' ProcessingProgress.swift
 grep -Fq 'Processing speed depends on your computer' ProcessingProgressView.swift
@@ -69,19 +70,30 @@ grep -Fq 'Original video and audio, raw SRT subtitles and internal JSON are excl
 
 grep -Fq 'onVideoReady(saved.appendingPathComponent("video.mp4"), destination, session)' main.swift
 grep -Fq 'onVideoReady(job.folder.appendingPathComponent("video.mp4"), destination, session)' main.swift
-grep -Fq 'reuseExistingTranscript: automatic' VisualKnowledgeView.swift
-grep -Fq 'reuseExistingTranscript && copied.contains("transcript.md")' VisualKnowledgeEngine.swift
+grep -Fq '} else if copied.contains("transcript.md")' VisualKnowledgeEngine.swift
+grep -Fq 'generateMissingTranscript: !automatic' VisualKnowledgeView.swift
+grep -Fq 'generateMissingTranscript: false' CreatorLibraryView.swift
+grep -Fq 'else if !generateMissingTranscript' VisualKnowledgeEngine.swift
 grep -Fq 'if mode == .video, let visualOptions, let visualDestination' CreatorLibraryView.swift
 grep -Fq 'Video retained; Step 3 failed:' CreatorLibraryView.swift
 grep -Fq '@AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false' main.swift
-grep -Fq 'Toggle("Automatically Run Step 3 after video is harvested", isOn: $autoVisual)' main.swift
+grep -Fq 'Toggle("Automatically Run Step 3 Harvesting Frames from Video", isOn: Binding(' main.swift
+if grep -Fq 'Automatically Run Step 3 after video is harvested' main.swift; then
+    echo 'Obsolete single-mode checkbox wording remains.' >&2; exit 1
+fi
+grep -Fq '1 video selected' VisualKnowledgeView.swift
+grep -Fq 'model.inputs.map(\.lastPathComponent)' VisualKnowledgeView.swift
 grep -Fq 'Toggle("Automatically Run Step 3 after each video is harvested", isOn: $autoVisual)' CreatorLibraryView.swift
-grep -Fq 'Automatically Run Step 3 after video is harvested' USER_GUIDE.md
+test "$(grep -oF 'Automatically Run Step 3 Harvesting Frames from Video' USER_GUIDE.md | wc -l | tr -d ' ')" = 2
+if grep -Fq 'Automatically Run Step 3 after video is harvested' USER_GUIDE.md ProcessingProgressView.swift; then
+    echo 'Obsolete single-mode checkbox wording remains in current help or user guide.' >&2; exit 1
+fi
+test "$(grep -oF 'Automatically Run Step 3 Harvesting Frames from Video' ProcessingProgressView.swift | wc -l | tr -d ' ')" = 2
 grep -Fq 'Automatically Run Step 3 after each video is harvested' USER_GUIDE.md
 
-# Completion preference is shared across automatic, local, and batch Step 3.
+# Completion preference is shared across direct local Step 2 and automatic/batch Step 3.
 grep -Fq '@AppStorage(VisualCompletionPolicy.openDestinationKey) private var openDestination = true' VisualKnowledgeView.swift
-grep -Fq 'Toggle("Open destination folder after Step 3", isOn: $openDestination)' VisualKnowledgeView.swift
+grep -Fq 'Toggle("Open destination folder after Step \(stepNumber)", isOn: $openDestination)' VisualKnowledgeView.swift
 grep -Fq 'defaults.object(forKey: openDestinationKey) == nil || defaults.bool(forKey: openDestinationKey)' VisualKnowledgePolicy.swift
 grep -Fq 'guard enabled, !cancelled, let first = outputs.first else { return nil }' VisualKnowledgePolicy.swift
 grep -Fq 'guard finished, packagesSaved > 0, enabled else { return nil }' VisualKnowledgePolicy.swift

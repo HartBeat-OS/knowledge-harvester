@@ -1,25 +1,11 @@
 import SwiftUI
 import AppKit
 
-// HartBeat OS Knowledge Harvester v1.8.3
+// HartBeat OS Knowledge Harvester v1.8.4
 // Version visible in application window for reproducible testing.
-private let hartBeatVideoVersion = InstalledRelease().label + (InstalledRelease().candidate.isEmpty ? "" : " (" + InstalledRelease().candidate + ")")
+private let hartBeatVideoVersion = InstalledRelease().headerLabel
+private let hartBeatVideoCompactVersion = InstalledRelease().compactHeaderLabel
 
-
-private extension FileManager {
-    func replaceOrMoveValidated(_ source: String, to destination: String) throws {
-        let old = destination + ".previous-" + UUID().uuidString
-        let existed = fileExists(atPath: destination)
-        if existed { try moveItem(atPath: destination, toPath: old) }
-        do {
-            try moveItem(atPath: source, toPath: destination)
-            if existed { try? removeItem(atPath: old) }
-        } catch {
-            if existed { try? moveItem(atPath: old, toPath: destination) }
-            throw error
-        }
-    }
-}
 
 typealias VideoReadyHandler = @MainActor @Sendable (URL, String, ProcessingSession) -> Void
 
@@ -43,7 +29,7 @@ final class VideoModel: ObservableObject {
     var folder: String { LibraryDestination.library(in: masterFolder).path }
     @Published var busy = false { didSet { if !busy { processing = nil } } }
     @Published private(set) var processing: ProcessingSession?
-    @Published var status = "Ready to download"
+    @Published var status = ""
     @Published var showCaptureFallback = false
     private var pendingCaptureFallbackURL: String?
     @Published var showWhisperSettings = false
@@ -106,6 +92,34 @@ final class VideoModel: ObservableObject {
         picker.directoryURL = URL(fileURLWithPath: folder)
         picker.prompt = "Transcribe Media"
         guard picker.runModal() == .OK, let media = picker.url else { return }
+        let origin = LocalMediaOrigin.inspect(media)
+        var supplied = LocalSourceAttribution()
+        if origin.associatedFolder == nil {
+            let alert = NSAlert()
+            alert.messageText = "Local media source (optional)"
+            alert.informativeText = "Identify the selected file's original source, or leave both fields blank. The source URL is saved as attribution only, not downloaded."
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 102))
+            let label = NSTextField(labelWithString: "Source Platform or name")
+            label.frame = NSRect(x: 0, y: 84, width: 400, height: 18)
+            let source = NSComboBox(frame: NSRect(x: 0, y: 54, width: 400, height: 25))
+            source.isEditable = true
+            source.addItems(withObjectValues: CaptureSource.suggestions)
+            source.placeholderString = "Local / Unknown"
+            let urlLabel = NSTextField(labelWithString: "Original Source URL (optional)")
+            urlLabel.frame = NSRect(x: 0, y: 28, width: 400, height: 18)
+            let reference = NSTextField(string: "")
+            reference.placeholderString = "https://..."
+            reference.frame = NSRect(x: 0, y: 0, width: 400, height: 24)
+            for control in [label, source, urlLabel, reference] as [NSView] { view.addSubview(control) }
+            alert.accessoryView = view
+            alert.addButton(withTitle: "Generate Transcript")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            supplied = LocalSourceAttribution(label: source.stringValue, reference: reference.stringValue)
+        }
+        let attribution: LocalSourceAttribution
+        do { attribution = try origin.resolved(supplied) }
+        catch { status = error.localizedDescription; return }
         guard let destination = preparedLibrary() else { return }
         busy = true
         status = "Transcribing existing media locally (no video download)..."
@@ -117,29 +131,39 @@ final class VideoModel: ObservableObject {
                 guard let ffmpeg = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].first(where: { fm.isExecutableFile(atPath: $0) }) else {
                     throw NSError(domain: "HartBeatDownloader", code: 2, userInfo: [NSLocalizedDescriptionKey: "FFmpeg missing."])
                 }
-                let transcript = try Self.localTranscription(audioPath: media.path, outputFolder: destination, ffmpeg: ffmpeg, session: session)
-                session.begin("Saving transcript")
-                let root = try LibraryDestination.prepare(path: destination)
                 let actualMedia = media.standardizedFileURL.resolvingSymlinksInPath()
-                let parent = actualMedia.deletingLastPathComponent()
-                let outputFolder: URL
-                if LibraryDestination.contains(parent, in: root) || parent.path == root.path {
-                    outputFolder = parent
-                } else {
-                    let local = root.appendingPathComponent("Local Media", isDirectory: true)
-                    try CreatorLibraryStorage.directory(local)
-                    let name = CreatorLibraryStorage.safeName(media.deletingPathExtension().lastPathComponent, fallback: "Local media")
-                    outputFolder = try CreatorLibraryStorage.unusedName(root: local, base: name)
-                    try fm.createDirectory(at: outputFolder, withIntermediateDirectories: false)
+                guard try actualMedia.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw CreatorLibraryStorage.fail("Choose a readable regular media file.")
                 }
-                let output = try LibraryDestination.nextTranscript(in: outputFolder)
-                let title = media.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "\n", with: " ")
-                let markdown = "# " + title + "\n\nTranscript source: Local whisper.cpp speech recognition of selected file. Machine-generated; not independently verified.\n\n## Transcript\n\n" + transcript + "\n"
-                try Data(markdown.utf8).write(to: output, options: .withoutOverwriting)
+                let digest = try LocalMediaOrigin.digestFile(actualMedia)
+                let transcript = try Self.localTranscription(audioPath: actualMedia.path, outputFolder: destination, ffmpeg: ffmpeg, session: session)
+                session.begin("Saving transcript")
+                guard try LocalMediaOrigin.digestFile(actualMedia) == digest else {
+                    throw CreatorLibraryStorage.fail("Source media changed during transcription. No output was written.")
+                }
+                let root = try LibraryDestination.prepare(path: destination)
+                let local = root.appendingPathComponent(LocalMediaOrigin.transcriptFolder, isDirectory: true)
+                try CreatorLibraryStorage.directory(local)
+                let stage = local.appendingPathComponent(".local-transcript-" + UUID().uuidString, isDirectory: true)
+                try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+                defer { try? fm.removeItem(at: stage) }
+                let markdown = "# " + origin.title + "\n\n" + attribution.markdown
+                    + "Transcript source: Local whisper.cpp speech recognition of selected file. Machine-generated; not independently verified.\n\n## Transcript\n\n"
+                    + transcript.text + "\n"
+                try transcript.save(markdown: markdown, to: stage.appendingPathComponent("transcript.md"))
+                if !attribution.cleanReference.isEmpty {
+                    try Data((attribution.cleanReference + "\n").utf8).write(to: stage.appendingPathComponent("source-url.txt"), options: .withoutOverwriting)
+                }
+                try Data("TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt\n".utf8)
+                    .write(to: stage.appendingPathComponent("transcript-status.txt"), options: .withoutOverwriting)
+                try LocalMediaOrigin.writeReceipt(in: stage, digest: digest, attribution: attribution)
+                let outputFolder = try CreatorLibraryStorage.unusedName(root: local, base: origin.title)
+                try fm.moveItem(at: stage, to: outputFolder)
+                let output = outputFolder.appendingPathComponent("transcript.md")
                 await MainActor.run {
                     self.busy = false
-                    self.status = "Local transcript saved: " + output.lastPathComponent
-                    NSWorkspace.shared.activateFileViewerSelecting([output])
+                    self.status = "Local text and timestamped transcripts saved."
+                    NSWorkspace.shared.activateFileViewerSelecting([output, SpeechTranscript.timingURL(for: output)])
                 }
             } catch {
                 await MainActor.run {
@@ -198,7 +222,7 @@ final class VideoModel: ObservableObject {
     func pasteOrClearURL() {
         if !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             url = ""
-            status = "Ready to download"
+            status = ""
         } else if let value = NSPasteboard.general.string(forType: .string) {
             url = value.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -462,7 +486,11 @@ final class VideoModel: ObservableObject {
                     let savedLabels = saved.formats.map(\.label).joined(separator: " + ")
                     status = "Screen shot saved in \(LibraryDestination.screenShotsName) (\(savedLabels))."
                     if saved.copyRequested {
-                        status += saved.copiedToClipboard ? " Original copied to clipboard. Press ⌘V to paste." : " Clipboard copy failed."
+                        if saved.copiedToClipboard {
+                            status += " " + saved.clipboardChoice.label + " copied to clipboard. Press ⌘V to paste."
+                        } else if saved.clipboardChoice == .transparent && !saved.formats.contains(.transparent) {
+                            status += " Transparent PNG unavailable; clipboard unchanged."
+                        } else { status += " Clipboard copy failed." }
                     } else {
                         status += " Clipboard unchanged."
                     }
@@ -671,7 +699,7 @@ final class VideoModel: ObservableObject {
 
     nonisolated static func localTranscription(
         audioPath: String, outputFolder: String, ffmpeg: String, session: ProcessingSession? = nil
-    ) throws -> String {
+    ) throws -> SpeechTranscript {
         let fm = FileManager.default
         let bins = ["/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"]
         guard let binary = bins.first(where: { fm.isExecutableFile(atPath: $0) }) else {
@@ -693,17 +721,9 @@ final class VideoModel: ObservableObject {
         try ProcessingCommand.ffmpeg(ffmpeg, ["-nostdin", "-y", "-i", audioPath,
                              "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wav],
                              stage: "Preparing audio for Whisper", session: session)
-        let language = URL(fileURLWithPath: model).lastPathComponent.contains(".en") ? "en" : "auto"
-        try ProcessingCommand.whisper(binary, ["-m", model, "-f", wav, "-l", language, "-otxt", "-of", prefix],
-                                      wav: wav, ffmpeg: ffmpeg, session: session)
-        let text = try String(contentsOfFile: prefix + ".txt", encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else {
-            throw NSError(domain: "HartBeatDownloader", code: 12, userInfo: [
-                NSLocalizedDescriptionKey: "Whisper returned an empty transcript."
-            ])
+        return try SpeechTranscript.recognize(model: model, wav: wav, prefix: prefix) { args in
+            _ = try ProcessingCommand.whisper(binary, args, wav: wav, ffmpeg: ffmpeg, session: session)
         }
-        return text
     }
 
     // ffprobe verifies that a real decodable stream exists. An MP4 extension
@@ -820,15 +840,10 @@ final class VideoModel: ObservableObject {
         let cleanTitle = originalName.replacingOccurrences(
             of: titlePattern, with: "", options: .regularExpression
         ).trimmingCharacters(in: .whitespacesAndNewlines)
-        let folderTitle = String((cleanTitle.isEmpty ? "Untitled Video" : cleanTitle).prefix(85))
-        let videoID = originalName.components(separatedBy: " [").last?
-            .replacingOccurrences(of: "]", with: "") ?? "unknown"
-        // ID in folder prevents two same-title videos from mixing. Filenames stay short.
-        let safeID = String(videoID.replacingOccurrences(
-            of: "[^A-Za-z0-9_-]", with: "", options: .regularExpression
-        ).prefix(50))
-        let videoFolder = target + "/" + folderTitle + " - " + (safeID.isEmpty ? "unknown" : safeID)
-        try CreatorLibraryStorage.directory(URL(fileURLWithPath: videoFolder, isDirectory: true))
+        let folderTitle = CreatorLibraryStorage.safeName(String(cleanTitle.prefix(85)), fallback: "Untitled Video")
+        // Preserve the actual extractor ID as provenance, not a visible folder suffix.
+        let sourceID = originalName.range(of: titlePattern, options: .regularExpression)
+            .map { String(originalName[$0].dropFirst(2).dropLast()) }
         // Distinguish video+audio, silent video, and audio-only sources.
         func hasStream(_ file: String, _ kind: String) -> Bool {
             (try? requireStream(file: file, type: kind, ffprobe: ffprobe)) != nil
@@ -839,6 +854,13 @@ final class VideoModel: ObservableObject {
             throw NSError(domain: "HartBeatDownloader", code: 22, userInfo: [
                 NSLocalizedDescriptionKey: "No usable media streams were found."
             ])
+        }
+        let outputDirectory = try LibraryDestination.createNumberedDirectory(
+            in: URL(fileURLWithPath: target, isDirectory: true), base: folderTitle)
+        let videoFolder = outputDirectory.path
+        if let sourceID, !sourceID.isEmpty {
+            try Data((sourceID + "\n").utf8).write(to: outputDirectory.appendingPathComponent("source-id.txt"),
+                                                       options: .withoutOverwriting)
         }
         let videoFile = videoFolder + "/video.mp4"
         let audioFile = videoFolder + "/audio.mp3"
@@ -857,12 +879,11 @@ final class VideoModel: ObservableObject {
             try ProcessingCommand.ffmpeg(ffmpeg, args, stage: "Normalizing video", session: session)
             try requireStream(file: normalized, type: "video", ffprobe: ffprobe)
             try validatePlayable(normalized, ffmpeg: ffmpeg, session: session)
-            // Only replace the destination once the new media has passed validation.
-            _ = try fm.replaceOrMoveValidated(normalized, to: videoFile)
+            // The exclusive new folder never replaces any prior harvest.
+            try fm.moveItem(atPath: normalized, toPath: videoFile)
             if !hasAudio { mediaNote = "Silent video: no audio stream; no audio file generated." }
         } else {
             mediaNote = "Audio-only source: no MP4 generated."
-            try? fm.removeItem(atPath: videoFile)
         }
         if hasAudio {
             let preparedAudio = staging + "/.validated-audio.mp3"
@@ -871,8 +892,8 @@ final class VideoModel: ObservableObject {
                                  "-ar", "44100", preparedAudio], stage: "Extracting audio", session: session)
             try requireStream(file: preparedAudio, type: "audio", ffprobe: ffprobe)
             try validatePlayable(preparedAudio, ffmpeg: ffmpeg, session: session)
-            _ = try fm.replaceOrMoveValidated(preparedAudio, to: audioFile)
-        } else { try? fm.removeItem(atPath: audioFile) }
+            try fm.moveItem(atPath: preparedAudio, toPath: audioFile)
+        }
         try (link + "\n").write(
             toFile: videoFolder + "/source-url.txt", atomically: true, encoding: .utf8
         )
@@ -917,7 +938,7 @@ final class VideoModel: ObservableObject {
         var created = false
         for (index, caption) in captions.enumerated() {
             let staged = staging + "/" + caption
-            let saved = videoFolder + "/captions" + (index == 0 ? "" : "-" + String(index + 1)) + ".srt"
+            let saved = videoFolder + "/captions" + (index == 0 ? "" : " (" + String(index + 1) + ")") + ".srt"
             // Preserve source SRT; do not rewrite or overwrite it.
             if !fm.fileExists(atPath: saved) { try fm.copyItem(atPath: staged, toPath: saved) }
             guard !created else { continue }
@@ -927,14 +948,16 @@ final class VideoModel: ObservableObject {
                     sourceURL: link, captionName: URL(fileURLWithPath: saved).lastPathComponent)
                 guard let body = markdown.components(separatedBy: "## Transcript\n\n").last,
                       !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-                try markdown.write(toFile: markdownFile, atomically: true, encoding: .utf8)
+                guard SpeechTranscript.hasTimedCues(raw) else { continue }
+                let pair = try SpeechTranscript(text: body, cues: raw)
+                try pair.save(markdown: markdown, to: URL(fileURLWithPath: markdownFile))
                 created = true
             } catch {
                 captionError = error.localizedDescription
             }
         }
         if created {
-            status = "TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS\nTranscript: transcript.md"
+            status = "TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt"
         } else {
             do {
                 guard hasAudio else {
@@ -952,12 +975,11 @@ final class VideoModel: ObservableObject {
                     "Transcript source: Local whisper.cpp speech recognition\n\n" +
                     "Processing: Generated from downloaded audio; machine transcription " +
                     "may contain errors and has not been independently verified.\n\n" +
-                    "## Transcript\n\n" + transcript + "\n"
-                try markdown.write(toFile: markdownFile, atomically: true, encoding: .utf8)
-                status = "TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md"
+                    "## Transcript\n\n" + transcript.text + "\n"
+                try transcript.save(markdown: markdown, to: URL(fileURLWithPath: markdownFile))
+                status = "TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO\nTranscript: transcript.md\nTimestamped transcript: transcript-timestamped.srt"
             } catch {
-                // Do not claim a transcript when none exists or leave stale content.
-                try? fm.removeItem(atPath: markdownFile)
+                // Pair saving never overwrites or removes a pre-existing transcript.
                 status = "TRANSCRIPT_NOT_CREATED\n" + error.localizedDescription
             }
         }
@@ -976,6 +998,9 @@ final class VideoModel: ObservableObject {
 // Logo artwork remains separately owned and is not granted under the MIT code license.
 @MainActor
 final class DownloaderAppearance: ObservableObject {
+    @Published var automaticallyResizeWindow = MainWindowFitPolicy.enabled() {
+        didSet { UserDefaults.standard.set(automaticallyResizeWindow, forKey: MainWindowFitPolicy.preferenceKey) }
+    }
     @Published var choice: String {
         didSet {
             UserDefaults.standard.set(choice, forKey: "hartbeatVideoAppearance")
@@ -1193,6 +1218,13 @@ struct BundledHelpView: View {
                                         let line = lines[i]
                                         if page == .instructions, let illustration = GuideIllustration.allCases.first(where: { $0.marker == line }) {
                                             IllustratedGuidePanel(illustration: illustration).id(illustration.anchor)
+                                        } else if page == .installation && line == "<!-- test-media -->" {
+                                            Button("Show Test Media in Finder") {
+                                                if let folder = Bundle.main.resourceURL?.appendingPathComponent("Test Media", isDirectory: true) {
+                                                    NSWorkspace.shared.activateFileViewerSelecting([folder.appendingPathComponent("Test.mp3")])
+                                                }
+                                            }
+                                            .buttonStyle(.borderedProminent)
                                         } else if line.hasPrefix("### ") {
                                             Text(String(line.dropFirst(4))).font(.subheadline.bold()).padding(.top, 6)
                                         } else if line.hasPrefix("## ") {
@@ -1305,16 +1337,6 @@ struct AboutDownloaderView: View {
     }
 }
 
-private enum SettingsPanel: String, Identifiable {
-    case whisper
-    var id: String { rawValue }
-}
-
-@MainActor
-private final class SettingsPresentation: ObservableObject {
-    @Published var panel: SettingsPanel?
-}
-
 @MainActor
 struct DownloaderSettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -1322,7 +1344,7 @@ struct DownloaderSettingsView: View {
     @ObservedObject var model: VideoModel
     @ObservedObject var whisperManager: WhisperManagerState
     let onOpenHelp: (HelpPage) -> Void
-    @StateObject private var presentation = SettingsPresentation()
+    let onOpenWhisper: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1332,6 +1354,13 @@ struct DownloaderSettingsView: View {
                 Text("Light").tag("Light")
                 Text("Dark").tag("Dark")
             }.pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 5) {
+                Toggle("Automatically Resize Window to Fit Content", isOn: $appearance.automaticallyResizeWindow)
+                    .toggleStyle(.checkbox)
+                Text("Adjusts height when you change modes or expand or collapse sections. Manual resizing and scrolling are always available.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Label("Local Whisper", systemImage: "waveform").font(.headline)
@@ -1342,7 +1371,7 @@ struct DownloaderSettingsView: View {
                     Button("Refresh") { model.refreshWhisper() }.disabled(whisperManager.running || model.busy)
                 }
                 Button {
-                    presentation.panel = .whisper
+                    onOpenWhisper()
                 } label: {
                     Label("Whisper Transcription Model Manager", systemImage: "list.bullet.rectangle")
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1353,11 +1382,6 @@ struct DownloaderSettingsView: View {
             Button("Setup & Installation") { onOpenHelp(.installation) }.disabled(whisperManager.running)
         }.padding(20).frame(width: 410)
         .interactiveDismissDisabled(whisperManager.running)
-        .sheet(item: $presentation.panel) { panel in
-            switch panel {
-            case .whisper: WhisperModelManagerView(model: model, manager: whisperManager)
-            }
-        }
     }
 }
 
@@ -1515,36 +1539,45 @@ enum MainPanel: String, Identifiable {
 @MainActor
 final class CompactPresentation: ObservableObject {
     @Published var selected: KnowledgeAction
+    @Published private var headerSession = CompactHeaderSession()
+    var headerExpanded: Bool { headerSession.expanded }
+
+    func toggleHeader() { headerSession.toggle() }
     @Published var setupExpanded: Bool
     @Published var destinationExpanded = false
+    @Published var fitGeometry = MainWindowFitGeometry()
     @Published var menuExpanded = false
     @Published var donationExpanded = false
     @Published var visualExpanded = false
-    @Published var batchMode = false
+    @Published var pendingURLFieldFocus = false
+    @Published var batchMode = false {
+        didSet {
+            if batchMode != oldValue {
+                menuExpanded = false
+                pendingURLFieldFocus = false
+            }
+        }
+    }
     @Published var panel: MainPanel?
     var pendingInformationPage: HelpPage?
-    @Published var measuredHeight: CGFloat = 420
+    @Published var pendingWhisperWindow = false
 
     init() {
         let choice = KnowledgeAction.restored()
         selected = choice
         setupExpanded = choice.showsDirectDownloadSetup
-        visualExpanded = choice == .localVisual
+        visualExpanded = choice.showsVisualExtraction(automatic: KnowledgeAction.automaticVisualEnabled())
     }
 
     // Selection is deliberately separate from execution.
     func choose(_ action: KnowledgeAction) {
+        pendingURLFieldFocus = false
         selected = action
         action.remember()
         setupExpanded = action.showsDirectDownloadSetup
-        visualExpanded = action == .localVisual
+        visualExpanded = action.showsVisualExtraction(automatic: KnowledgeAction.automaticVisualEnabled())
         menuExpanded = false
     }
-}
-
-private struct CompactHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 @MainActor
@@ -1555,11 +1588,25 @@ struct ContentView: View {
     @StateObject private var informationWindows = InformationWindowPresenter()
     @StateObject private var appearance = DownloaderAppearance()
     @StateObject private var whisperManager = WhisperManagerState()
+    @StateObject private var whisperWindow = WhisperModelWindowPresenter()
     @StateObject private var creatorLibrary = CreatorLibraryModel()
     @StateObject private var visualKnowledge = VisualKnowledgeModel()
     @AppStorage(KnowledgeAction.automaticVisualKey) private var autoVisual = false
+    @FocusState private var urlFieldFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("ivkeMode") private var visualFitMode: VisualMode = VisualOptions.defaultMode
+
+    private var windowFitLayout: MainWindowFitLayout {
+        MainWindowFitLayout(action: activeAction,
+                            sections: [presentation.headerExpanded, presentation.batchMode, presentation.destinationExpanded,
+                                       presentation.setupExpanded, presentation.menuExpanded, presentation.donationExpanded,
+                                       showsVisualExtraction, presentation.visualExpanded, visualKnowledge.attributionExpanded,
+                                       creatorLibrary.expanded, creatorLibrary.previewExpanded],
+                            visualMode: visualFitMode, batchPlatform: creatorLibrary.platform, batchOutput: creatorLibrary.format,
+                            hasBatchPreview: creatorLibrary.scan != nil, selectedVideos: visualKnowledge.inputs.count)
+    }
     private var showsVisualExtraction: Bool {
-        presentation.batchMode ? creatorLibrary.format == .video && creatorLibrary.platform.supported : activeAction.showsVisualExtraction
+        presentation.batchMode ? creatorLibrary.format == .video && creatorLibrary.platform.supported : activeAction.showsVisualExtraction(automatic: autoVisual)
     }
     private func automaticHandler() -> VideoReadyHandler? {
         guard autoVisual else { return nil }
@@ -1572,7 +1619,7 @@ struct ContentView: View {
             visual.startAutomatic(video: video, destination: destination, options: options, openDestination: openDestination, session: session)
         }
     }
-    private var appBusy: Bool { model.busy || creatorLibrary.busy || creatorLibrary.paused || visualKnowledge.busy }
+    private var appBusy: Bool { model.busy || creatorLibrary.busy || creatorLibrary.paused || visualKnowledge.busy || whisperWindow.isPresented }
     private var processingSession: ProcessingSession? {
         model.processing ?? creatorLibrary.processing ?? visualKnowledge.processing
     }
@@ -1585,15 +1632,12 @@ struct ContentView: View {
     }
 
     private var validDownloadURL: Bool {
-        guard let url = URL(string: model.url.trimmingCharacters(in: .whitespacesAndNewlines)),
-              url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty,
-              url.user == nil, url.password == nil else { return false }
-        return true
+        DirectDownloadActionPolicy.validURL(model.url)
     }
 
     private var activeDisabled: Bool {
         if model.isCapturing || model.isCapturingSystemAudio { return false }
-        return appBusy || (activeAction == .download && !validDownloadURL)
+        return appBusy
     }
 
     private func label(_ action: KnowledgeAction, recording: Bool = false) -> String {
@@ -1609,12 +1653,12 @@ struct ContentView: View {
 
     private func style(_ action: KnowledgeAction) -> PersistentActionButtonStyle {
         switch action {
-        case .download: return .init(fill: Color(red: 0.70, green: 0.90, blue: 0.20), ink: .black)
-        case .video: return .init(fill: Color(red: 0.86, green: 0.15, blue: 0.20), ink: .white)
-        case .local: return .init(fill: Color(red: 0.00, green: 0.40, blue: 0.84), ink: .white)
-        case .audio: return .init(fill: Color(red: 1.0, green: 0.68, blue: 0.20), ink: .black)
-        case .screenshot: return .init(fill: Color(red: 1.0, green: 0.40, blue: 0.70), ink: .black)
-        case .localVisual: return .init(fill: Color(red: 0.49, green: 0.22, blue: 0.65), ink: .white)
+        case .download: return .init(red: HarvesterBrand.urlVideoRGB.red, green: HarvesterBrand.urlVideoRGB.green, blue: HarvesterBrand.urlVideoRGB.blue, darkInk: true, hoverColor: Color(red: 0.36, green: 0.62, blue: 0.04))
+        case .video: return .init(red: 0.86, green: 0.15, blue: 0.20, darkInk: false)
+        case .local: return .init(red: 0.00, green: 0.40, blue: 0.84, darkInk: false)
+        case .audio: return .init(red: 1.0, green: 0.68, blue: 0.20, darkInk: true, hoverColor: Color(red: 0.88, green: 0.40, blue: 0.04))
+        case .screenshot: return .init(red: 1.0, green: 0.40, blue: 0.70, darkInk: true)
+        case .localVisual: return .init(red: 0.49, green: 0.22, blue: 0.65, darkInk: false)
         }
     }
 
@@ -1642,6 +1686,7 @@ struct ContentView: View {
     }
 
     private func closeAuxiliaryWindows() {
+        presentation.menuExpanded = false
         invitationWindow.close()
         informationWindows.closeAll()
     }
@@ -1650,6 +1695,17 @@ struct ContentView: View {
         guard !appBusy else { return }
         invitationWindow.close()
         informationWindows.show(page)
+    }
+
+    private func focusDownloadURLIfRequested() {
+        // Defer until the expanded panel's text field is mounted.
+        DispatchQueue.main.async {
+            guard presentation.pendingURLFieldFocus else { return }
+            presentation.pendingURLFieldFocus = false
+            guard !appBusy, !presentation.batchMode, presentation.selected == .download,
+                  presentation.setupExpanded else { return }
+            urlFieldFocused = true
+        }
     }
 
     private func executeSelected() {
@@ -1661,7 +1717,15 @@ struct ContentView: View {
         closeAuxiliaryWindows()
         presentation.menuExpanded = false
         switch presentation.selected {
-        case .download: if validDownloadURL { model.download(onVideoReady: automaticHandler()) }
+        case .download:
+            guard validDownloadURL else {
+                presentation.setupExpanded = true
+                presentation.pendingURLFieldFocus = true
+                return
+            }
+            presentation.pendingURLFieldFocus = false
+            urlFieldFocused = false
+            model.download(onVideoReady: automaticHandler())
         case .video: model.beginScreenCapture(onVideoReady: automaticHandler())
         case .local: model.transcriptOnly()
         case .audio: model.beginSystemAudioCapture()
@@ -1680,10 +1744,79 @@ struct ContentView: View {
     }
 
     private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if presentation.headerExpanded {
+                expandedHeaderBranding
+                    .overlay(alignment: .topLeading) { headerDisclosure }
+            } else {
+                HStack(spacing: 8) {
+                    headerDisclosure
+                    HartBeatLogo().frame(width: 180, height: 58)
+                        .buttonStyle(.plain)
+                        .modifier(InvitationHotSurface())
+                    Text("Knowledge Harvester")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    Text(hartBeatVideoCompactVersion)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .accessibilityLabel(Text(hartBeatVideoVersion))
+                }
+            }
+            // Keep the global controls on their own row so the extra button fits
+            // even at the existing 560-point minimum, without squeezing branding.
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Toggle("Batch Mode", isOn: $presentation.batchMode).toggleStyle(.checkbox)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .help("Switch between single-item tools and Creator Library batch processing.")
+                Button {
+                    presentation.menuExpanded.toggle()
+                } label: {
+                    Label("Change Mode", systemImage: presentation.menuExpanded ? "chevron.up" : "chevron.down")
+                }.buttonStyle(UtilityHoverButtonStyle())
+                    .disabled(appBusy)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityValue(presentation.menuExpanded ? "Expanded" : "Collapsed")
+                    .help("Choose a different single-item mode without starting it.")
+                Button { presentation.panel = .settings } label: { Label("Settings", systemImage: "gearshape") }
+                    .buttonStyle(UtilityHoverButtonStyle())
+            }.disabled(appBusy)
+            if presentation.menuExpanded && !appBusy {
+                modeChoices
+            }
+        }
+    }
+
+    // Keep the disclosure independent of the website link and global controls.
+    // It changes presentation only; no acquisition action or mode is selected.
+    private var headerDisclosure: some View {
+        Button {
+            presentation.toggleHeader()
+        } label: {
+            Image(systemName: presentation.headerExpanded ? "chevron.down" : "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 12, height: 14)
+        }
+        .buttonStyle(UtilityHoverButtonStyle())
+        .accessibilityLabel(presentation.headerExpanded ? "Collapse header" : "Expand header")
+        .accessibilityValue(presentation.headerExpanded ? "Expanded" : "Collapsed")
+        .help(presentation.headerExpanded ? "Collapse header for a compact view" : "Expand full header")
+    }
+
+    private var expandedHeaderBranding: some View {
         HStack(alignment: .center, spacing: 4) {
             VStack(spacing: 8) {
                 FeedbackInvitationButton { openInformation(.feedback) }.disabled(appBusy)
                 HartBeatLogo().frame(width: 220, height: 81)
+                    .buttonStyle(.plain)
+                    .modifier(InvitationHotSurface())
             }
             .frame(width: 220)
             Spacer(minLength: 4)
@@ -1711,48 +1844,98 @@ struct ContentView: View {
                 .accessibilityLabel("Share This FREE App")
                 .disabled(appBusy)
                 .padding(.bottom, 8)
-                Text("HartBeat OS\nKnowledge Harvester").font(.title3.bold()).multilineTextAlignment(.trailing)
-                Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    Toggle("Batch Mode", isOn: $presentation.batchMode).toggleStyle(.checkbox)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .help("Switch between single-item tools and Creator Library batch processing.")
-                    Button { presentation.panel = .settings } label: { Label("Settings", systemImage: "gearshape") }
-                }.disabled(appBusy)
+                Link(destination: HarvesterBrand.githubRepository) {
+                    Text("HartBeat OS\nKnowledge Harvester")
+                        .font(.title3.bold())
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.trailing)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 2)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(InvitationHotSurface())
+                .help("Visit the Knowledge Harvester public GitHub repository")
+                .accessibilityLabel("HartBeat OS Knowledge Harvester")
+                .accessibilityHint("Opens the public GitHub repository in your browser.")
+                Text(hartBeatVideoVersion).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
             }.layoutPriority(1)
         }
     }
 
+    private var modeChoices: some View {
+        VStack(spacing: 5) {
+            ForEach(KnowledgeAction.allCases) { action in
+                Button {
+                    guard !appBusy else { return }
+                    // Selecting a single-item mode explicitly leaves an idle
+                    // Batch Mode. Its model is retained, and no job starts.
+                    presentation.batchMode = false
+                    presentation.choose(action)
+                } label: {
+                    HStack(spacing: 8) {
+                        icon(action, recording: false)
+                        Text(label(action)).multilineTextAlignment(.leading)
+                        Spacer()
+                        if !presentation.batchMode && presentation.selected == action { Image(systemName: "checkmark") }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.buttonStyle(style(action))
+                    .accessibilityValue(!presentation.batchMode && presentation.selected == action ? "Selected" : "Not selected")
+            }
+        }.padding(7)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+            .disabled(appBusy)
+    }
+
     private var automaticVisualToggle: some View {
-        Toggle("Automatically Run Step 3 after video is harvested", isOn: $autoVisual)
-            .help("Harvest frames using saved Step 3 settings after a successful download or recording.")
+        Toggle("Automatically Run Step 3 Harvesting Frames from Video", isOn: Binding(
+                get: { autoVisual },
+                set: { enabled in
+                    autoVisual = enabled
+                    presentation.visualExpanded = enabled
+                }))
+            .help("Show Step 3 settings and harvest frames after a successful download or recording.")
             .padding(.top, 5)
             .disabled(appBusy)
     }
 
     private var downloadSetup: some View {
-        PanelDisclosure(number: 2, tint: .green, isExpanded: $presentation.setupExpanded) {
+        PanelDisclosure(number: 2, tint: HarvesterBrand.urlVideoTint, isExpanded: $presentation.setupExpanded) {
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Source").font(.caption).foregroundStyle(.secondary)
-                    Picker("Direct-download source", selection: $model.platform) {
-                        ForEach(platforms, id: \.self) { item in Text(platformName(item)).tag(item) }
-                    }.labelsHidden().frame(width: 146)
+                    Menu {
+                        Picker("Direct-download source", selection: $model.platform) {
+                            ForEach(platforms, id: \.self) { item in Text(platformName(item)).tag(item) }
+                        }.pickerStyle(.inline)
+                    } label: {
+                        UtilityHoverMenuLabel(title: platformName(model.platform))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .frame(width: 146)
+                    .accessibilityLabel("Direct-download source")
+                    .accessibilityValue(platformName(model.platform))
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Video URL").font(.caption).foregroundStyle(.secondary)
                     HStack {
                         TextField("https://...", text: $model.url).textFieldStyle(.roundedBorder)
+                            .focused($urlFieldFocused)
+                            .onAppear { focusDownloadURLIfRequested() }
+                            .onReceive(presentation.$pendingURLFieldFocus) { requested in
+                                if requested { focusDownloadURLIfRequested() }
+                            }
                         Button(model.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Paste" : "Clear") { model.pasteOrClearURL() }
+                            .buttonStyle(UtilityHoverButtonStyle())
                     }
                 }
             }.padding(.top, 6)
-            automaticVisualToggle
         } label: {
             HStack {
                 Label("Direct download setup", systemImage: "arrow.down.circle").font(.headline)
                 Spacer()
-                Text(platformName(model.platform) + (validDownloadURL ? " · URL ready" : " · URL")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(platformName(model.platform) + (validDownloadURL ? " · URL ready" : " · URL needed")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .disabled(appBusy)
@@ -1768,6 +1951,7 @@ struct ContentView: View {
                 }
                 Spacer()
                 Button("Choose…") { model.chooseFolder() }
+                    .buttonStyle(UtilityHoverButtonStyle())
             }.padding(.top, 6)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Knowledge Library (fixed name)").font(.caption.bold())
@@ -1794,30 +1978,17 @@ struct ContentView: View {
         }
     }
 
-    private var actions: some View {
+    private var actionControls: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(activeAction.selectedActionCaption).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            HStack(spacing: 6) {
-                Button { executeSelected() } label: {
-                    HStack(spacing: 7) {
-                        icon(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio)
-                        Text(label(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio))
-                            .multilineTextAlignment(.center)
-                    }.frame(maxWidth: .infinity)
-                }.buttonStyle(style(activeAction)).disabled(activeDisabled)
-                Button {
-                    presentation.menuExpanded.toggle()
-                } label: {
-                    Label(presentation.menuExpanded ? "Close" : "Change", systemImage: presentation.menuExpanded ? "chevron.up" : "chevron.down")
-                }.disabled(appBusy)
-                    .help("Choose a different action; choosing does not start it.")
-            }
+            Button { executeSelected() } label: {
+                HStack(spacing: 7) {
+                    icon(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio)
+                    Text(label(activeAction, recording: model.isCapturing || model.isCapturingSystemAudio))
+                        .multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity)
+            }.buttonStyle(style(activeAction)).disabled(activeDisabled)
+                .accessibilityHint(activeAction == .download && !validDownloadURL
+                    ? "Opens the video URL field in Step 2. Enter a valid HTTPS URL." : "")
             if activeAction == .download {
                 HStack {
                     Spacer()
@@ -1848,29 +2019,187 @@ struct ContentView: View {
                     .disabled(appBusy)
                 }
             }
-            if activeAction.showsInlineAutomaticVisualOption {
+        }
+    }
+
+    // URL input stays in numbered Step 2; group the action and its option
+    // in a separate fixed matching panel, without a duplicate step number.
+    private var urlVideoActionPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Label("URL video harvesting", systemImage: "arrow.down.circle").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(HarvesterBrand.urlVideoTint.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                if !appBusy {
+                    Text("Paste the video URL in Step 2, then click on the button below.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actionControls
                 automaticVisualToggle
             }
-            if presentation.menuExpanded && !appBusy {
-                VStack(spacing: 5) {
-                    ForEach(KnowledgeAction.allCases) { action in
-                        Button {
-                            presentation.choose(action)
-                        } label: {
-                            HStack(spacing: 8) {
-                                icon(action, recording: false)
-                                Text(label(action)).multilineTextAlignment(.leading)
-                                Spacer()
-                                if presentation.selected == action { Image(systemName: "checkmark") }
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }.buttonStyle(style(action))
-                            .accessibilityValue(presentation.selected == action ? "Selected" : "Not selected")
-                    }
-                }.padding(7)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3), lineWidth: 1))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(HarvesterBrand.urlVideoTint.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(HarvesterBrand.urlVideoTint.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
+    // Unlike the download form, recording controls must stay visible (including Stop).
+    // A fixed numbered panel uses the same tint, spacing and border as the other setup panels.
+    private var screenCaptureSetup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text("2").font(.headline.monospacedDigit())
+                    .frame(minWidth: 14, alignment: .center)
+                Label("Screen capture setup", systemImage: "record.circle").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            if activeAction == .download && !validDownloadURL && !appBusy {
-                Text("Paste a complete HTTPS video URL to enable downloading.").font(.caption).foregroundStyle(.secondary)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.red.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                if !appBusy && !model.isCapturing {
+                    Text("Click the button below to start screen capturing.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actionControls
+                automaticVisualToggle
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.red.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.red.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
+    private var localMediaSetup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text("2").font(.headline.monospacedDigit())
+                    .frame(minWidth: 14, alignment: .center)
+                Label("Local media setup", systemImage: "doc.text").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.blue.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                if !appBusy {
+                    Text("Click on the button below to start.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actionControls
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.blue.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
+    private var systemAudioSetup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text("2").font(.headline.monospacedDigit())
+                    .frame(minWidth: 14, alignment: .center)
+                Label("System audio capture setup", systemImage: "waveform").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.orange.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                if !appBusy && !model.isCapturingSystemAudio {
+                    Text("Click the button below to start audio capturing.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actionControls
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.orange.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
+    private var screenShotSetup: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text("2").font(.headline.monospacedDigit())
+                    .frame(minWidth: 14, alignment: .center)
+                Label("Screen shot setup", systemImage: "camera").font(.headline)
+                Spacer(minLength: 8)
+                Text("Last choice remembered").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .background(Color.pink.opacity(0.21))
+            .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 6) {
+                if !appBusy {
+                    Text("Click the button below to take a screenshot.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                actionControls
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+        }
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.pink.opacity(0.07)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.pink.opacity(0.65), lineWidth: 1).allowsHitTesting(false))
+    }
+
+    private var actions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if activeAction.showsScreenCaptureSetup {
+                screenCaptureSetup
+            } else if activeAction.showsDirectDownloadSetup {
+                urlVideoActionPanel
+            } else if activeAction.showsLocalMediaSetup {
+                localMediaSetup
+            } else if activeAction.showsSystemAudioSetup {
+                systemAudioSetup
+            } else if activeAction.showsScreenShotSetup {
+                screenShotSetup
+            } else {
+                actionControls
             }
         }
     }
@@ -1878,9 +2207,14 @@ struct ContentView: View {
     private var donation: some View {
         PanelDisclosure(tint: .orange, isExpanded: $presentation.donationExpanded) {
             VStack(spacing: 6) {
-                Text("If our HartBeat OS Knowledge Harvester makes your life better, help us make the world a little better.")
-                    .font(.caption).multilineTextAlignment(.center)
-                Text("Support Ehsan.ART’s Unity & Peace (UP World) Project.").font(.caption.bold())
+                Text("If our HartBeat OS Knowledge Harvester makes your life better, help us make the world and this app a little better.")
+                    .font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("We could have priced this app in the hundreds of dollars, with the potential to deliver thousands of dollars in productivity value. Instead, we chose to make it available to humanity for FREE — so those who need it can use it, and those who wish to give can support worthy causes.")
+                    .font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("When contributions are enabled, 11% of each contribution to this app will directly support Ehsan’s Unity & Peace Mission.")
+                    .font(.caption.bold()).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text("Support this app and Ehsan.ART’s Unity & Peace (UP World) Project.")
+                    .font(.caption.bold()).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     ForEach(["$1", "$5", "$20", "Other"], id: \.self) { amount in
                         Text(amount).font(.caption.bold()).frame(maxWidth: .infinity)
@@ -1923,28 +2257,72 @@ struct ContentView: View {
                 actions
             }
             if showsVisualExtraction || visualKnowledge.busy {
-                VisualKnowledgeView(model: visualKnowledge, destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
+                VisualKnowledgeView(model: visualKnowledge, stepNumber: activeAction.visualExtractionStepNumber(batchMode: presentation.batchMode), destination: model.folder, otherBusy: model.busy || creatorLibrary.busy || creatorLibrary.paused, expanded: $presentation.visualExpanded, allowsManualSelection: presentation.batchMode || activeAction == .localVisual, showHowItWorks: presentation.batchMode || activeAction != .localVisual, onHowItWorks: { openInformation(.visualHowItWorks) })
             }
-            if !presentation.batchMode { HStack(alignment: .top, spacing: 6) {
-                if model.busy && model.processing == nil { ProgressView().controlSize(.small) }
-                Text(model.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-            } }
+            if !presentation.batchMode && (!model.status.isEmpty || (model.busy && model.processing == nil)) {
+                HStack(alignment: .top, spacing: 6) {
+                    if model.busy && model.processing == nil { ProgressView().controlSize(.small) }
+                    if !model.status.isEmpty {
+                        Text(model.status).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+            }
             donation
+        }.padding([.top, .horizontal], 15)
+        .disabled(whisperWindow.isPresented || presentation.pendingWhisperWindow)
+    }
+
+    // Independent of the scrolling content: keep these controls fully visible
+    // even when the screen or a manually sized window cannot fit every panel.
+    private var footer: some View {
+        VStack(alignment: .trailing, spacing: 9) {
             Divider()
             HStack {
                 Spacer()
                 Button("Instructions") { openInformation(.instructions) }
+                    .buttonStyle(UtilityHoverButtonStyle())
                 Button("About") { openInformation(.about) }
-            }.font(.caption).disabled(appBusy)
-        }.padding(15)
+                    .buttonStyle(UtilityHoverButtonStyle())
+            }.font(.caption)
+        }
+        .padding(.horizontal, 15).padding(.top, 9).padding(.bottom, 15)
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(1)
+        .disabled(appBusy || whisperWindow.isPresented || presentation.pendingWhisperWindow)
+        .background(GeometryReader { geometry in
+            Color.clear.preference(key: MainWindowFitGeometryKey.self,
+                                   value: MainWindowFitGeometry(footerHeight: geometry.size.height))
+        })
     }
 
     var body: some View {
-        ScrollView {
-            content.background(GeometryReader { proxy in
-                Color.clear.preference(key: CompactHeightKey.self, value: proxy.size.height)
+        VStack(spacing: 0) {
+            ScrollView(.vertical) {
+                content.frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(GeometryReader { geometry in
+                        Color.clear.preference(key: MainWindowFitGeometryKey.self,
+                                               value: MainWindowFitGeometry(bodyHeight: geometry.size.height))
+                    })
+            }
+            .background(GeometryReader { geometry in
+                Color.clear.preference(key: MainWindowFitGeometryKey.self,
+                                       value: MainWindowFitGeometry(viewportHeight: geometry.size.height))
             })
+            footer
         }
+        .onPreferenceChange(MainWindowFitGeometryKey.self) { geometry in
+            Task { @MainActor in
+                if geometry.isValid, geometry != presentation.fitGeometry {
+                    presentation.fitGeometry = geometry
+                }
+            }
+        }
+        .background(MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,
+                                       suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||
+                                           presentation.panel != nil || presentation.pendingWhisperWindow,
+                                       layout: windowFitLayout, geometry: presentation.fitGeometry,
+                                       reduceMotion: reduceMotion))
         .safeAreaInset(edge: .top, spacing: 0) {
             if let session = processingSession {
                 ProcessingProgressView(session: session)
@@ -1952,12 +2330,9 @@ struct ContentView: View {
                     .background(.regularMaterial)
             }
         }
-        .frame(width: 560, height: min(max(240, presentation.measuredHeight + (processingSession == nil ? 0 : 128)), max(240, min(650, (NSScreen.main?.visibleFrame.height ?? 740) - 90))))
-        .onPreferenceChange(CompactHeightKey.self) { height in
-            Task { @MainActor in
-                if abs(presentation.measuredHeight - height) > 1 { presentation.measuredHeight = height }
-            }
-        }
+        // A readable minimum, never a fixed content size. The optional height-fit
+        // request does not constrain native sizing or vertical scrolling.
+        .frame(minWidth: 560, maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
         // Modeless information windows must never get in the way of capture
         // or other busy workflows. Close them before presenting a modal panel.
         .onReceive(model.$busy) { if $0 { closeAuxiliaryWindows() } }
@@ -1986,7 +2361,15 @@ struct ContentView: View {
         .sheet(item: $presentation.panel, onDismiss: {
             // Open the independent document only after Settings' modal sheet
             // has dismissed so it cannot steal focus from the new window.
-            if let page = presentation.pendingInformationPage {
+            if presentation.pendingWhisperWindow {
+                presentation.pendingWhisperWindow = false
+                guard !appBusy else { return }
+                let owner = presentation
+                whisperWindow.show(model: model, manager: whisperManager, onClosed: {
+                    // Native close and successful verification both restore Settings.
+                    owner.panel = .settings
+                })
+            } else if let page = presentation.pendingInformationPage {
                 presentation.pendingInformationPage = nil
                 openInformation(page)
             }
@@ -1996,6 +2379,9 @@ struct ContentView: View {
                 DownloaderSettingsView(appearance: appearance, model: model, whisperManager: whisperManager,
                     onOpenHelp: { page in
                         presentation.pendingInformationPage = page
+                        presentation.panel = nil
+                    }, onOpenWhisper: {
+                        presentation.pendingWhisperWindow = true
                         presentation.panel = nil
                     })
             }
@@ -2074,36 +2460,53 @@ struct PanelDisclosure<Content: View, Header: View>: View {
     }
 }
 
+@MainActor
 private struct PanelHeaderStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     let tint: Color
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(tint.opacity(isEnabled ? (configuration.isPressed ? 0.36 : 0.21) : 0.08))
-            .opacity(isEnabled ? 1 : 0.68)
+        ColoredButtonHoverSurface { hot in
+            configuration.label
+                .background(tint.opacity(isEnabled ? (configuration.isPressed ? (hot ? 0.46 : 0.36) : (hot ? 0.36 : 0.21)) : 0.08))
+                .opacity(isEnabled ? 1 : 0.68)
+        }
     }
 }
 
 // Custom fills are intentionally independent of key-window status. Preserve
 // normal Button actions, accessibility, and the caller's disabled conditions.
+@MainActor
 private struct PersistentActionButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     let fill: Color
+    let hoverFill: Color
     let ink: Color
 
+    init(red: Double, green: Double, blue: Double, darkInk: Bool, hoverColor: Color? = nil) {
+        fill = Color(red: red, green: green, blue: blue)
+        ink = darkInk ? .black : .white
+        // Default: lighten black-ink buttons and deepen white-ink buttons.
+        // The very bright lime and amber actions have explicit deeper hover
+        // shades for a more visible change while retaining readable black ink.
+        let adjust: (Double) -> Double = { darkInk ? $0 + (1 - $0) * 0.26 : $0 * 0.80 }
+        hoverFill = hoverColor ?? Color(red: adjust(red), green: adjust(green), blue: adjust(blue))
+    }
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13))
-            .foregroundStyle(isEnabled ? ink : Color.primary.opacity(0.85))
-            .padding(.vertical, 5)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: 25)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(fill.opacity(isEnabled ? (configuration.isPressed ? 0.78 : 1.0) : 0.38))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 6))
+        ColoredButtonHoverSurface { hot in
+            configuration.label
+                .font(.system(size: 13))
+                .foregroundStyle(isEnabled ? ink : Color.primary.opacity(0.85))
+                .padding(.vertical, 5)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 25)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill((hot ? hoverFill : fill).opacity(isEnabled ? (configuration.isPressed ? 0.78 : 1.0) : 0.38))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
     }
 }
 
@@ -2137,6 +2540,7 @@ struct HartBeatVideoApp: App {
         WindowGroup {
             ContentView()
         }
-        .windowResizability(.contentSize)
+        .defaultSize(width: 560, height: 540)
+        .windowResizability(.contentMinSize)
     }
 }

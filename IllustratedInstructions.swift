@@ -167,12 +167,14 @@ struct IllustratedGuidePanel: View {
 
     private var capture: some View {
         VStack(alignment: .leading, spacing: 8) {
+            caption("Use Change Mode between Batch Mode and Settings to choose a single-item tool; selection never starts a job. The selected full-width action begins the workflow.")
             LazyVGrid(columns: tiles, spacing: 8) {
-                GuideTile(icon: "arrow.down.circle", title: "URL download", detail: "One supported URL → Video, audio and transcript when available.", tint: .green)
+                GuideTile(icon: "arrow.down.circle", title: "URL download", detail: "One supported URL → Video, audio and transcript when available.", tint: HarvesterBrand.urlVideoTint)
                 GuideTile(icon: "record.circle", title: "Screen recording", detail: "Region, display or window → video, audio and transcript. Pulsing red dot and elapsed time confirm active recording.", tint: .red)
-                GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown transcript.", tint: .blue)
+                GuideTile(icon: "doc.text", title: "Local media", detail: "Existing audio/video → Markdown + timed transcript.", tint: .blue)
                 GuideTile(icon: "waveform", title: "System audio", detail: "Supported playback → audio, optional speech transcript.", tint: .orange)
-                GuideTile(icon: "camera", title: "Screen Shot", detail: "Full screen or region → PNG, JPG and/or transparent PNG (Graphics or Photos); optional original clipboard copy.", tint: .pink)
+                GuideTile(icon: "camera", title: "Screen Shot", detail: "Full screen or region → PNG, JPG and/or transparent PNG (Graphics or Photos); optional original or transparent PNG clipboard copy.", tint: .pink)
+                GuideTile(icon: "photo.on.rectangle", title: "Local video frames", detail: "Existing local video → timestamped snapshots, transcript if missing and optional knowledge ZIP.", tint: .purple)
                 GuideTile(icon: "books.vertical", title: "Creator Library", detail: "Batch Mode → YouTube/TikTok libraries or local folder transcription.", tint: .green)
             }
             GuideArrow()
@@ -212,23 +214,26 @@ struct IllustratedGuidePanel: View {
                         file("video.mp4", 3, "video", .red)
                         file("audio.mp3", 3, "waveform", .orange)
                         file("transcript.md", 3)
+                        file("transcript-timestamped.srt", 3, detail: "Matching timed cues when available")
                         file("description.txt", 3, "doc.text", .green)
                         file("hashtags.txt", 3, "number", .green)
                         file("source-url.txt", 3, "link", .teal)
                         file("metadata.json", 3, "doc.badge.gearshape", .secondary)
-                        folder("AI Knowledge Package", 3, detail: "If Step 3 is run")
+                        folder("AI Knowledge Package", 3, detail: "If frame harvesting is run")
                     }
                 }
-                folder("Video Title - source ID", 1, detail: "Single URL download, directly inside platform")
+                folder("Video Title", 1, detail: "Single URL download; duplicate titles use (2), (3), …")
                 file("video.mp4", 2, "video", .red)
                 file("audio.mp3", 2, "waveform", .orange)
                 file("transcript.md", 2)
+                file("transcript-timestamped.srt", 2, detail: "Matching timed cues when available")
                 file("source-url.txt", 2, "link", .teal)
+                file("source-id.txt", 2, "doc.text", .secondary, detail: "Extractor ID, when available")
                 file("description.txt / hashtags.txt", 2, "doc.text", .green, detail: "When available")
                 file("media-status.txt / transcript-status.txt", 2, "doc.badge.gearshape", .secondary)
             }
             GuideFolder("Other supported platforms", detail: "Facebook, Instagram, X, LinkedIn, Reddit, Substack (experimental)") {
-                caption("Same single-URL structure: platform → Video Title - source ID → media, transcript and available source files. Online batch support is limited to YouTube and TikTok.")
+                caption("Same single-URL structure: platform → Video Title → media, transcript and available source files. Online batch support is limited to YouTube and TikTok.")
             }
             GuideFolder("Screen Capture", detail: "Recorded video, audio and speech") {
                 folder("Your recording name", 0)
@@ -236,6 +241,7 @@ struct IllustratedGuidePanel: View {
                 file("video.mp4", 1, "video", .red)
                 file("audio.mp3", 1, "waveform", .orange)
                 file("transcript.md", 1)
+                file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
                 file("capture-metadata.json", 1, "doc.badge.gearshape", .secondary)
                 file("source-url.txt", 1, "link", .teal)
                 file("media-status.txt / transcript-status.txt", 1, "doc.badge.gearshape", .secondary)
@@ -245,6 +251,7 @@ struct IllustratedGuidePanel: View {
                 file("audio-original.caf", 1, "waveform", .orange)
                 file("audio.mp3", 1, "waveform", .orange)
                 file("transcript.md", 1, detail: "Only if requested and created")
+                file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
                 file("capture-metadata.json", 1, "doc.badge.gearshape", .secondary)
                 file("media-status.txt / transcript-status.txt", 1, "doc.badge.gearshape", .secondary)
             }
@@ -252,12 +259,13 @@ struct IllustratedGuidePanel: View {
                 file("Screenshot_….png", 0, "photo", .pink)
                 file("Screenshot_….jpg", 0, "photo", .pink)
                 file("Screenshot_…-BG-Transparent.png", 0, "photo", .pink)
-                caption("Only the checked formats are saved, if successful. The actual stem includes a date/time and unique ID.")
+                caption("Only the checked formats are saved, if successful. The stem contains the capture date and time; repeated names use (2), (3), and so on. All selected formats share that stem.")
             }
-            GuideFolder("Local Media", detail: "Single-file transcription for media outside the library") {
+            GuideFolder("Local Media", detail: "Single-file transcription, any source location") {
                 folder("Media filename", 0)
                 file("transcript.md", 1)
-                caption("For media already in the library, new transcripts are saved alongside the source, using numbered names if needed.")
+                file("transcript-timestamped.srt", 1, detail: "Matching timed cues when available")
+                caption("Every explicit local job gets its own Media title folder, numbered on collision, with matched transcripts, status and local-only association receipt. Original files stay unchanged.")
             }
             GuideFolder("Local", detail: "Batch transcribe an existing local folder") {
                 folder("Input folder name", 0)
@@ -265,16 +273,17 @@ struct IllustratedGuidePanel: View {
                 file("creator-index.json / batch-status.json / batch-failures.json", 1, "doc.badge.gearshape", .secondary)
                 folder("Media filename", 1)
                 file("transcript.md", 2)
+                file("transcript-timestamped.srt", 2, detail: "Matching timed cues when available")
                 file("metadata.json", 2, "doc.badge.gearshape", .secondary)
             }
-            GuideFolder("Visual Knowledge", detail: "Harvested frames from an external local video") {
+            GuideFolder("Intelligent Video Frame Harvester", detail: "Manual frame harvests from any local video") {
                 folder("Video filename", 0)
                 file("knowledge-package.md", 1)
                 file("snapshot-index.json", 1, "doc.badge.gearshape", .secondary)
                 folder("Snapshots", 1)
                 file("0001_00-00-00-000.jpg", 2, "photo", .purple)
                 file("AI-Knowledge-Feed-Package.zip", 1, "archivebox", .orange, detail: "If ZIP requested")
-                caption("For an existing library video.mp4, the AI Knowledge Package folder sits next to that video instead.")
+                caption("Automatic URL or capture packages stay next to the acquired video. Manual jobs use this dedicated section, preserving known source attribution.")
             }
         }
     }
@@ -301,20 +310,20 @@ struct IllustratedGuidePanel: View {
 
     private var package: some View {
         VStack(spacing: 8) {
-            GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester, or enable automatic Step 3 in Direct download setup, beneath Screen Capture, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
+            GuideTile(icon: "film", title: "Choose a saved video", detail: "Choose Local Video — Intelligent Frame Harvester (Step 2), or enable automatic Step 3 in the lime-green URL video harvesting panel, inside the red Screen capture setup panel, or in video-output Batch Mode. Manual runs accept up to 20 input videos; 4 hours and 2,000 snapshots per video.", tint: .purple)
             GuideArrow()
             LazyVGrid(columns: tiles, spacing: 8) {
-                GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Collect stable visual changes, interval frames, or both. Number and timestamp the snapshots.", tint: .purple)
-                GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "Reuse available text/cues and optionally run local Whisper for timed speech.", tint: .blue)
+                GuideTile(icon: "photo.on.rectangle", title: "Intelligent / Fixed / Hybrid", detail: "Fresh settings: Hybrid, Detailed, OCR, five-second interval and JPEG. Adjust for video length or broader/selective coverage. Number and timestamp the snapshots.", tint: .purple)
+                GuideTile(icon: "text.bubble", title: "Speech + source context", detail: "One Whisper pass generates text and timed cues. Reuse associated library transcripts and keep legacy plain text without reprocessing.", tint: .blue)
             }
             GuideArrow()
             HStack(alignment: .top, spacing: 8) {
-                GuideTile(icon: "folder", title: "Local package", detail: "Snapshots (JPG or PNG), Markdown guide, JSON index, available source text/cues and optional ZIP. Original media stays in its original location.", tint: .blue)
+                GuideTile(icon: "folder", title: "Local package", detail: "Snapshots (JPG or PNG), Markdown guide, JSON index, available source text/cues and optional ZIP. Original media stays in its original location. Manual copy option is off by default; if selected, a verified Source Video copy stays outside the ZIP.", tint: .blue)
                 GuideTile(icon: "archivebox", title: "AI-ready ZIP", detail: "knowledge-package.md, numbered JPEGs, available transcript.md, transcript-timestamped.md, description.md, hashtags.txt and source-url.txt.", tint: .orange)
             }
             caption("No MP3, MP4, raw JSON or SRT in the ZIP. Contents are verified before saving; available text differs by source.")
             GuideArrow()
-            GuideTile(icon: "checkmark.shield", title: "Review, then use with your AI", detail: "Open the completed folder automatically using the remembered Step 3 checkbox, or use Show Packages. Unzip if needed. Give supported files to your chosen AI tool, ask it to cite source and timestamps, and verify findings against the original. Nothing is uploaded automatically.", tint: .green)
+            GuideTile(icon: "checkmark.shield", title: "Review, then use with your AI", detail: "Open the completed folder automatically using the remembered destination-folder checkbox, or use Show Packages. Unzip if needed. Give supported files to your chosen AI tool, ask it to cite source and timestamps, and verify findings against the original. Nothing is uploaded automatically.", tint: .green)
         }
     }
 

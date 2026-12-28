@@ -8,9 +8,16 @@ import ScreenCaptureKit
 private final class BackgroundRemovalControls: NSObject {
     let graphics = NSButton(radioButtonWithTitle: BackgroundRemovalMode.graphics.title, target: nil, action: nil)
     let photos = NSButton(radioButtonWithTitle: BackgroundRemovalMode.photos.title, target: nil, action: nil)
+    let copyOriginal = NSButton(checkboxWithTitle: "Automatically copy original screenshot to clipboard", target: nil, action: nil)
+    let copyTransparent = NSButton(checkboxWithTitle: "Automatically copy transparent PNG to clipboard", target: nil, action: nil)
     private(set) var selectedMode: BackgroundRemovalMode
+    var clipboardChoice: ScreenshotOutput.ClipboardChoice {
+        if copyOriginal.state == .on { return .original }
+        if copyTransparent.isEnabled && copyTransparent.state == .on { return .transparent }
+        return .none
+    }
 
-    init(selectedMode: BackgroundRemovalMode) {
+    init(selectedMode: BackgroundRemovalMode, clipboardChoice: ScreenshotOutput.ClipboardChoice) {
         self.selectedMode = selectedMode
         super.init()
         graphics.target = self
@@ -19,7 +26,19 @@ private final class BackgroundRemovalControls: NSObject {
         photos.target = self
         photos.action = #selector(selectMode(_:))
         photos.toolTip = "Best for people, products and natural images. Uses local Vision."
+        copyOriginal.target = self
+        copyOriginal.action = #selector(selectClipboard(_:))
+        copyTransparent.target = self
+        copyTransparent.action = #selector(selectClipboard(_:))
+        copyOriginal.state = clipboardChoice == .original ? .on : .off
+        copyTransparent.state = clipboardChoice == .transparent ? .on : .off
         updateSelection()
+    }
+
+    @objc func selectClipboard(_ sender: NSButton) {
+        guard sender.isEnabled && sender.state == .on else { return }
+        if sender === copyOriginal { copyTransparent.state = .off }
+        else { copyOriginal.state = .off }
     }
 
     private func updateSelection() {
@@ -36,12 +55,14 @@ private final class BackgroundRemovalControls: NSObject {
     @objc func changed(_ sender: NSButton) {
         graphics.isEnabled = sender.state == .on
         photos.isEnabled = sender.state == .on
+        copyTransparent.isEnabled = sender.state == .on
+        if !copyTransparent.isEnabled { copyTransparent.state = .off }
         updateSelection()
     }
 }
 
 /// A deliberate still image of one display or a selected region of one display.
-/// Never opens a microphone or starts a recording. Copies the original PNG only on request.
+/// Never opens a microphone or starts a recording. Copies only the explicitly selected PNG on request.
 @available(macOS 15.0, *)
 @MainActor
 enum StillCapture {
@@ -64,34 +85,32 @@ enum StillCapture {
 
         let alert = NSAlert()
         alert.messageText = "Screen Shot"
-        let explanation = "Capture the entire display containing the pointer when you clicked Screen Shot, or choose and resize a region on any connected display. Save to \(LibraryDestination.screenShotsName); optionally copy the original image to the clipboard."
+        let explanation = "Capture the entire display containing the pointer when you clicked Screen Shot, or choose and resize a region on any connected display. Save to \(LibraryDestination.screenShotsName); optionally copy the original or transparent PNG to the clipboard."
         alert.informativeText = explanation
         let formats = ScreenshotOutput.restoredFormats()
         let pngOption = NSButton(checkboxWithTitle: "PNG — Original Quality", target: nil, action: nil)
         let jpgOption = NSButton(checkboxWithTitle: "JPG — Compressed Image", target: nil, action: nil)
         let transparentOption = NSButton(checkboxWithTitle: "Intelligent Background Removal — Transparent PNG", target: nil, action: nil)
-        let copyClipboard = NSButton(checkboxWithTitle: "Automatically copy screen shot to clipboard", target: nil, action: nil)
         let openFolder = NSButton(checkboxWithTitle: "Open destination folder after capture", target: nil, action: nil)
         pngOption.state = formats.contains(.png) ? .on : .off
         jpgOption.state = formats.contains(.jpg) ? .on : .off
         transparentOption.state = formats.contains(.transparent) ? .on : .off
-        copyClipboard.state = ScreenshotOutput.shouldCopyToClipboard() ? .on : .off
         openFolder.state = ScreenshotOutput.shouldOpenFolder() ? .on : .off
-        let options = [pngOption, jpgOption, transparentOption, copyClipboard, openFolder]
+        let controls = BackgroundRemovalControls(selectedMode: .restored(), clipboardChoice: ScreenshotOutput.restoredClipboardChoice())
+        let options = [pngOption, jpgOption, transparentOption, controls.copyOriginal, controls.copyTransparent, openFolder]
         for option in options { option.sizeToFit() }
         let width = max(360, options.map { $0.frame.width }.max() ?? 360)
-        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 204))
-        let controls = BackgroundRemovalControls(selectedMode: .restored())
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 231))
         transparentOption.target = controls
         transparentOption.action = #selector(BackgroundRemovalControls.changed(_:))
         controls.changed(transparentOption)
         defer { withExtendedLifetime(controls) {} }
-        for (option, y) in zip(options, [179, 152, 125, 31, 4]) {
+        for (option, y) in zip(options, [206, 179, 152, 58, 31, 4]) {
             option.frame = NSRect(x: 0, y: CGFloat(y), width: width, height: 24)
             accessory.addSubview(option)
         }
-        controls.graphics.frame = NSRect(x: 22, y: 96, width: width - 22, height: 24)
-        controls.photos.frame = NSRect(x: 22, y: 69, width: width - 22, height: 24)
+        controls.graphics.frame = NSRect(x: 22, y: 123, width: width - 22, height: 24)
+        controls.photos.frame = NSRect(x: 22, y: 96, width: width - 22, height: 24)
         accessory.addSubview(controls.graphics)
         accessory.addSubview(controls.photos)
         alert.accessoryView = accessory
@@ -125,8 +144,8 @@ enum StillCapture {
 
         // Commit preferences only after choosing a valid capture mode.
         let openFolderAfterCapture = openFolder.state == .on
-        let copyToClipboardAfterCapture = copyClipboard.state == .on
-        ScreenshotOutput.rememberCopyToClipboard(copyToClipboardAfterCapture)
+        let clipboardChoice = controls.clipboardChoice
+        ScreenshotOutput.rememberClipboardChoice(clipboardChoice)
         ScreenshotOutput.rememberOpenFolder(openFolderAfterCapture)
         ScreenshotOutput.rememberFormats(selectedFormats)
         let backgroundMode = controls.selectedMode
@@ -202,11 +221,11 @@ enum StillCapture {
         let folder = try LibraryDestination.screenShotsFolder(path: destination)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
-        let stem = "Screenshot_" + formatter.string(from: Date()) + "_" + UUID().uuidString
+        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+        let stem = "Screenshot_" + formatter.string(from: Date())
         return try await ScreenshotOutput.saveOutputs(originalPNG: png, in: folder, stem: stem,
                                                       formats: selectedFormats, openFolderAfterCapture: openFolderAfterCapture,
-                                                      copyToClipboardAfterCapture: copyToClipboardAfterCapture,
+                                                      clipboardChoice: clipboardChoice,
                                                       encodeJPG: { try ScreenshotImageCodec.encode(image, jpeg: true) },
                                                       encodeTransparent: {
             // Pass only owned PNG data across the task boundary; Vision is optional and on-device.
