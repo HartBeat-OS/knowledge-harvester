@@ -1540,7 +1540,7 @@ final class CompactPresentation: ObservableObject {
     @Published var selected: KnowledgeAction
     @Published var setupExpanded: Bool
     @Published var destinationExpanded = false
-    @Published var footerHeight: CGFloat = 0
+    @Published var fitGeometry = MainWindowFitGeometry()
     @Published var menuExpanded = false
     @Published var donationExpanded = false
     @Published var visualExpanded = false
@@ -2242,7 +2242,8 @@ struct ContentView: View {
         .layoutPriority(1)
         .disabled(appBusy || whisperWindow.isPresented || presentation.pendingWhisperWindow)
         .background(GeometryReader { geometry in
-            Color.clear.preference(key: MainWindowFooterHeightKey.self, value: geometry.size.height)
+            Color.clear.preference(key: MainWindowFitGeometryKey.self,
+                                   value: MainWindowFitGeometry(footerHeight: geometry.size.height))
         })
     }
 
@@ -2250,23 +2251,30 @@ struct ContentView: View {
         VStack(spacing: 0) {
             ScrollView(.vertical) {
                 content.frame(maxWidth: .infinity, alignment: .leading)
-                    .background(MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,
-                                                   suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||
-                                                       presentation.panel != nil || presentation.pendingWhisperWindow,
-                                                   layout: windowFitLayout, footerHeight: presentation.footerHeight,
-                                                   reduceMotion: reduceMotion))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .background(GeometryReader { geometry in
+                        Color.clear.preference(key: MainWindowFitGeometryKey.self,
+                                               value: MainWindowFitGeometry(bodyHeight: geometry.size.height))
+                    })
             }
+            .background(GeometryReader { geometry in
+                Color.clear.preference(key: MainWindowFitGeometryKey.self,
+                                       value: MainWindowFitGeometry(viewportHeight: geometry.size.height))
+            })
             footer
         }
-        .onPreferenceChange(MainWindowFooterHeightKey.self) { height in
-            // Report the complete measured footer (divider, buttons, padding)
-            // before an initial/layout-triggered automatic fit is applied.
+        .onPreferenceChange(MainWindowFitGeometryKey.self) { geometry in
             Task { @MainActor in
-                if height.isFinite, height > 0, height != presentation.footerHeight {
-                    presentation.footerHeight = height
+                if geometry.isValid, geometry != presentation.fitGeometry {
+                    presentation.fitGeometry = geometry
                 }
             }
         }
+        .background(MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,
+                                       suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||
+                                           presentation.panel != nil || presentation.pendingWhisperWindow,
+                                       layout: windowFitLayout, geometry: presentation.fitGeometry,
+                                       reduceMotion: reduceMotion))
         .safeAreaInset(edge: .top, spacing: 0) {
             if let session = processingSession {
                 ProcessingProgressView(session: session)

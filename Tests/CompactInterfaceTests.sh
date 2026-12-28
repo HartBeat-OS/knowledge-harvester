@@ -322,13 +322,19 @@ grep -Fq 'Button("Instructions") { openInformation(.instructions) }' <<< "$fixed
 grep -Fq 'Button("About") { openInformation(.about) }' <<< "$fixed_footer"
 grep -Fq '.fixedSize(horizontal: false, vertical: true)' <<< "$fixed_footer"
 grep -Fq '.layoutPriority(1)' <<< "$fixed_footer"
-grep -Fq 'MainWindowFooterHeightKey.self, value: geometry.size.height' <<< "$fixed_footer"
-grep -Fq 'layout: windowFitLayout, footerHeight: presentation.footerHeight,' <<< "$main_window"
-grep -A2 -F 'reduceMotion: reduceMotion))' <<< "$main_window" | grep -Fq 'footer'
-grep -Fq '.onPreferenceChange(MainWindowFooterHeightKey.self)' <<< "$main_window"
-grep -Fq 'footerHeight.isFinite, footerHeight > 0 else { return }' MainWindowFitView.swift
-grep -Fq 'contentHeight + footerHeight + chromeHeight' MainWindowFitPolicy.swift
-echo 'Native resizable main window, optional bounded height fit, pinned footer and vertical scrolling source checks passed.' 
+grep -Fq 'MainWindowFitGeometry(footerHeight: geometry.size.height)' <<< "$fixed_footer"
+grep -Fq 'MainWindowFitGeometry(bodyHeight: geometry.size.height)' <<< "$main_window"
+grep -Fq 'MainWindowFitGeometry(viewportHeight: geometry.size.height)' <<< "$main_window"
+grep -Fq '.fixedSize(horizontal: false, vertical: true)' <<< "$main_window"
+grep -Fq 'layout: windowFitLayout, geometry: presentation.fitGeometry,' <<< "$main_window"
+grep -Fq '.onPreferenceChange(MainWindowFitGeometryKey.self)' <<< "$main_window"
+grep -Fq '            footer' <<< "$main_window"
+grep -Fq 'geometry.isValid else { return }' MainWindowFitView.swift
+grep -Fq 'current.size.height - geometry.viewportHeight' MainWindowFitPolicy.swift
+grep -Fq 'geometry.bodyHeight + reserved + fittingClearance' MainWindowFitPolicy.swift
+grep -Fq 'if checking { cancelFit() }' MainWindowFitView.swift
+grep -Fq 'intent.verifyAfterFit()' MainWindowFitView.swift
+echo 'Native resizable main window, measured full body/viewport/footer fit, bounded verification and vertical scrolling source checks passed.'
 test -s Resources/HartBeatOS-KnowledgeMultitool.png
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' build-mac.sh
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' install-mac.sh

@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10905)
+# v1.8.4 RC9 — development candidate (build 10906)
+
+- RC9 build 10906: correct founder-reported under-fit in the compact/collapsed Local Video layout, applying the same sizing path across every single and Batch Mode. Measure the actual full natural body, scroll viewport and fixed footer; calculate real native overhead with the footer/chrome lower bound and two-point fitting clearance. One settled, grow-only verification can correct remaining under-fit, without loops or overriding manual resize/busy/full-screen guards. Keep the persistent footer, screen clamp, user-sized option, scroll behavior and all harvesting logic.
 
 - RC9 build 10905: fix the founder-reported clipping of Instructions and About in dynamic sizing. Keep both buttons in a non-scrolling bottom footer across dynamic/user-sized windows; give their full measured height (divider/buttons/padding) to the native fit calculation. The scrollable body yields when display space is limited. Preserve the default-on sizing preference, width, manual resize, scrolling, existing control actions/disabled states and all harvesting behavior.
 
