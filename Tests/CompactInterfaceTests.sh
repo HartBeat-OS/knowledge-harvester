@@ -222,7 +222,17 @@ grep -Fq 'expandedHeaderBranding' <<< "$compact_header"
 grep -Fq '.overlay(alignment: .topLeading) { headerDisclosure }' <<< "$compact_header"
 grep -Fq 'HartBeatLogo().frame(width: 180, height: 58)' <<< "$compact_header"
 grep -Fq 'Text("Knowledge Harvester")' <<< "$compact_header"
-! grep -Eq 'FeedbackInvitationButton|KnowledgeMultitoolBadge|hartBeatVideoVersion|openInformation\(\.shareApp\)' <<< "$compact_header"
+grep -A5 -F 'Text("Knowledge Harvester")' <<< "$compact_header" | grep -Fq '.font(.system(size: 17, weight: .bold))'
+grep -A5 -F 'Text("Knowledge Harvester")' <<< "$compact_header" | grep -Fq '.lineLimit(1)'
+grep -A5 -F 'Text("Knowledge Harvester")' <<< "$compact_header" | grep -Fq '.minimumScaleFactor(0.85)'
+grep -A5 -F 'Text(hartBeatVideoCompactVersion)' <<< "$compact_header" | grep -Fq '.font(.caption)'
+grep -A5 -F 'Text(hartBeatVideoCompactVersion)' <<< "$compact_header" | grep -Fq '.foregroundStyle(.secondary)'
+grep -A5 -F 'Text(hartBeatVideoCompactVersion)' <<< "$compact_header" | grep -Fq '.multilineTextAlignment(.trailing)'
+grep -A5 -F 'Text(hartBeatVideoCompactVersion)' <<< "$compact_header" | grep -Fq '.fixedSize(horizontal: true, vertical: true)'
+grep -A1 -F 'Spacer(minLength: 0)' <<< "$compact_header" | grep -Fq 'Text(hartBeatVideoCompactVersion)'
+grep -Fq 'private let hartBeatVideoCompactVersion = InstalledRelease().compactHeaderLabel' main.swift
+! grep -Eq 'FeedbackInvitationButton|KnowledgeMultitoolBadge|openInformation\(\.shareApp\)' <<< "$compact_header"
+echo 'Compact header larger title and right-aligned bundle release caption source checks passed.' 
 disclosure=$(awk '/private var headerDisclosure: some View/{f=1} /private var expandedHeaderBranding: some View/{f=0} f' main.swift)
 grep -Fq 'presentation.toggleHeader()' <<< "$disclosure"
 grep -Fq 'presentation.headerExpanded ? "chevron.down" : "chevron.right"' <<< "$disclosure"

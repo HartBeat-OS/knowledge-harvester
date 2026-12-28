@@ -4,6 +4,7 @@ import AppKit
 // HartBeat OS Knowledge Harvester v1.8.4 RC9
 // Version visible in application window for reproducible testing.
 private let hartBeatVideoVersion = InstalledRelease().headerLabel
+private let hartBeatVideoCompactVersion = InstalledRelease().compactHeaderLabel
 
 
 typealias VideoReadyHandler = @MainActor @Sendable (URL, String, ProcessingSession) -> Void
@@ -1754,10 +1755,18 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                         .modifier(InvitationHotSurface())
                     Text("Knowledge Harvester")
-                        .font(.headline)
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .layoutPriority(1)
                     Spacer(minLength: 0)
+                    Text(hartBeatVideoCompactVersion)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .accessibilityLabel(Text(hartBeatVideoVersion))
                 }
             }
             // Keep the global controls on their own row so the extra button fits

@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10908)
+# v1.8.4 RC9 — development candidate (build 10909)
+
+- RC9 build 10909: increase compact Knowledge Harvester title to 17-point bold and show the installed version/candidate and build as two right-aligned muted caption lines. Keep the 180×58-point logo and compact row height; allow the title to scale modestly to fit narrower windows. Expanded header and session-only collapse remain unchanged.
 
 - RC9 build 10908: always open the main header expanded to preserve visibility of the HartBeat OS website, invitation, sharing and feedback/review links. Collapse/expand is held only in the current main-window session, including across modes; ignore the previous persisted header preference without modifying it. All other preferences, compact branding, layout and automatic sizing remain unchanged.
 

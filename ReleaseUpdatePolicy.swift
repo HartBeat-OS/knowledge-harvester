@@ -40,8 +40,14 @@ struct InstalledRelease {
                   candidate: bundle.object(forInfoDictionaryKey: "HartBeatReleaseCandidate") as? String ?? "")
     }
     var label: String { version.isEmpty ? "Unknown" : "v" + version }
+    private var headerVersionLabel: String {
+        label + (candidate.isEmpty ? "" : " (" + candidate + ")")
+    }
     var headerLabel: String {
-        label + (candidate.isEmpty ? "" : " (" + candidate + ")") + (build.isEmpty ? "" : " · Build " + build)
+        headerVersionLabel + (build.isEmpty ? "" : " · Build " + build)
+    }
+    var compactHeaderLabel: String {
+        headerVersionLabel + (build.isEmpty ? "" : "\nBuild " + build)
     }
     var detail: String {
         [candidate, build.isEmpty ? "" : "build " + build].filter { !$0.isEmpty }.joined(separator: " · ")
