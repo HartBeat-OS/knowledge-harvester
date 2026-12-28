@@ -1540,6 +1540,7 @@ final class CompactPresentation: ObservableObject {
     @Published var selected: KnowledgeAction
     @Published var setupExpanded: Bool
     @Published var destinationExpanded = false
+    @Published var footerHeight: CGFloat = 0
     @Published var menuExpanded = false
     @Published var donationExpanded = false
     @Published var visualExpanded = false
@@ -2219,6 +2220,14 @@ struct ContentView: View {
                 }
             }
             donation
+        }.padding([.top, .horizontal], 15)
+        .disabled(whisperWindow.isPresented || presentation.pendingWhisperWindow)
+    }
+
+    // Independent of the scrolling content: keep these controls fully visible
+    // even when the screen or a manually sized window cannot fit every panel.
+    private var footer: some View {
+        VStack(alignment: .trailing, spacing: 9) {
             Divider()
             HStack {
                 Spacer()
@@ -2226,18 +2235,37 @@ struct ContentView: View {
                     .buttonStyle(UtilityHoverButtonStyle())
                 Button("About") { openInformation(.about) }
                     .buttonStyle(UtilityHoverButtonStyle())
-            }.font(.caption).disabled(appBusy)
-        }.padding(15)
-        .disabled(whisperWindow.isPresented || presentation.pendingWhisperWindow)
+            }.font(.caption)
+        }
+        .padding(.horizontal, 15).padding(.top, 9).padding(.bottom, 15)
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(1)
+        .disabled(appBusy || whisperWindow.isPresented || presentation.pendingWhisperWindow)
+        .background(GeometryReader { geometry in
+            Color.clear.preference(key: MainWindowFooterHeightKey.self, value: geometry.size.height)
+        })
     }
 
     var body: some View {
-        ScrollView(.vertical) {
-            content.frame(maxWidth: .infinity, alignment: .leading)
-                .background(MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,
-                                               suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||
-                                                   presentation.panel != nil || presentation.pendingWhisperWindow,
-                                               layout: windowFitLayout, reduceMotion: reduceMotion))
+        VStack(spacing: 0) {
+            ScrollView(.vertical) {
+                content.frame(maxWidth: .infinity, alignment: .leading)
+                    .background(MainWindowFitProbe(enabled: appearance.automaticallyResizeWindow,
+                                                   suspended: appBusy || processingSession != nil || model.isCapturing || model.isCapturingSystemAudio ||
+                                                       presentation.panel != nil || presentation.pendingWhisperWindow,
+                                                   layout: windowFitLayout, footerHeight: presentation.footerHeight,
+                                                   reduceMotion: reduceMotion))
+            }
+            footer
+        }
+        .onPreferenceChange(MainWindowFooterHeightKey.self) { height in
+            // Report the complete measured footer (divider, buttons, padding)
+            // before an initial/layout-triggered automatic fit is applied.
+            Task { @MainActor in
+                if height.isFinite, height > 0, height != presentation.footerHeight {
+                    presentation.footerHeight = height
+                }
+            }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let session = processingSession {

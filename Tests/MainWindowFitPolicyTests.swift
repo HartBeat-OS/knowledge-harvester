@@ -23,9 +23,9 @@ struct MainWindowFitPolicyTests {
         let current = rect(-1100, 200, 620, 500)
         func fit(_ natural: CGFloat) -> CGRect? {
             MainWindowFitPolicy.targetFrame(current: current, visible: screen, contentHeight: natural,
-                                            chromeHeight: 28, minimumFrameHeight: 348)
+                                            footerHeight: 45, chromeHeight: 28, minimumFrameHeight: 348)
         }
-        let grow = fit(590)!
+        let grow = fit(545)!
         precondition(grow.size.width == current.size.width && grow.origin.x == current.origin.x)
         precondition(grow.size.height == 618 && top(grow) == top(current))
         let shrink = fit(100)!
@@ -33,10 +33,26 @@ struct MainWindowFitPolicyTests {
         let capped = fit(2400)!
         precondition(capped.size.height == screen.size.height && capped.origin.y == screen.origin.y && top(capped) == top(screen))
         precondition(capped.size.width == current.size.width && capped.origin.x == current.origin.x)
-        precondition(fit(472) == nil)
+        precondition(fit(427) == nil)
+        // Exact fitting includes the entire fixed footer, not just the scroll body.
+        let withFooter = fit(500)!
+        precondition(withFooter.size.height == 500 + 45 + 28)
+        // On a capped display, only the scroll body overflows; the entire footer
+        // and title-bar allowance remain reserved outside the scroll viewport.
+        precondition(capped.size.height - 45 - 28 == 727)
+        let tallFooter = MainWindowFitPolicy.targetFrame(current: current, visible: screen,
+                                                         contentHeight: 500, footerHeight: 62.5,
+                                                         chromeHeight: 28, minimumFrameHeight: 348)!
+        precondition(tallFooter.size.height == 591)
+        precondition(MainWindowFitPolicy.targetFrame(current: current, visible: screen,
+                                                     contentHeight: 500, footerHeight: 0,
+                                                     chromeHeight: 28, minimumFrameHeight: 348) == nil)
+        precondition(MainWindowFitPolicy.targetFrame(current: current, visible: screen,
+                                                     contentHeight: 500, footerHeight: .infinity,
+                                                     chromeHeight: 28, minimumFrameHeight: 348) == nil)
         precondition(fit(0) == nil && fit(.infinity) == nil)
         precondition(MainWindowFitPolicy.targetFrame(current: current, visible: rect(0, 0, 1000, 300),
-                                                     contentHeight: 500, chromeHeight: 28, minimumFrameHeight: 348) == nil)
+                                                     contentHeight: 500, footerHeight: 45, chromeHeight: 28, minimumFrameHeight: 348) == nil)
 
         var intent = MainWindowFitIntent<String>()
         precondition(intent.update(enabled: true, suspended: false, layout: "initial"))
@@ -58,6 +74,6 @@ struct MainWindowFitPolicyTests {
         intent.cancel()
         precondition(!intent.update(enabled: true, suspended: true, layout: "finished"))
         precondition(!intent.update(enabled: true, suspended: false, layout: "finished") && !intent.ready)
-        print("Main window fit tests passed (default, persistence, grow/shrink, width/top preservation, screen bounds, manual cancellation, busy/sheet suspension and no repeated fits).")
+        print("Main window fit tests passed (default, persistence, grow/shrink, full footer reservation, width/top preservation, screen bounds, manual cancellation, busy/sheet suspension and no repeated fits).")
     }
 }

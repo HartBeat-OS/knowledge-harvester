@@ -1,6 +1,15 @@
 import SwiftUI
 import AppKit
 
+// Measure the non-scrolling footer separately so height fitting reserves all
+// of its actual layout, even if the main scroll contents overflow the screen.
+struct MainWindowFooterHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 // Only the main scroll content owns this probe. Its background receives the
 // natural content size; the outer scroll view/window retain flexible sizing.
 struct MainWindowFitLayout: Equatable {
@@ -18,6 +27,7 @@ struct MainWindowFitProbe: NSViewRepresentable {
     let enabled: Bool
     let suspended: Bool
     let layout: MainWindowFitLayout
+    let footerHeight: CGFloat
     let reduceMotion: Bool
 
     func makeNSView(context: Context) -> MainWindowFitMeasurement {
@@ -25,7 +35,8 @@ struct MainWindowFitProbe: NSViewRepresentable {
     }
 
     func updateNSView(_ view: MainWindowFitMeasurement, context: Context) {
-        view.configure(enabled: enabled, suspended: suspended, layout: layout, reduceMotion: reduceMotion)
+        view.configure(enabled: enabled, suspended: suspended, layout: layout,
+                       footerHeight: footerHeight, reduceMotion: reduceMotion)
     }
 
     static func dismantleNSView(_ view: MainWindowFitMeasurement, coordinator: ()) {
@@ -37,12 +48,16 @@ struct MainWindowFitProbe: NSViewRepresentable {
 final class MainWindowFitMeasurement: NSView {
     private var intent = MainWindowFitIntent<MainWindowFitLayout>()
     private var reduceMotion = false
+    private var footerHeight: CGFloat = 0
 
-    func configure(enabled: Bool, suspended: Bool, layout: MainWindowFitLayout, reduceMotion: Bool) {
+    func configure(enabled: Bool, suspended: Bool, layout: MainWindowFitLayout,
+                   footerHeight: CGFloat, reduceMotion: Bool) {
         self.reduceMotion = reduceMotion
+        let footerChanged = self.footerHeight != footerHeight
+        self.footerHeight = footerHeight
         let shouldSchedule = intent.update(enabled: enabled, suspended: suspended, layout: layout)
         if !intent.ready { cancelScheduledFit() }
-        if shouldSchedule { scheduleFit() }
+        if shouldSchedule || (intent.ready && footerChanged) { scheduleFit() }
     }
 
     override func viewDidMoveToWindow() {
@@ -95,7 +110,8 @@ final class MainWindowFitMeasurement: NSView {
 
     @objc private func applyFit() {
         guard intent.ready, let window, let screen = window.screen,
-              window.isVisible, window.attachedSheet == nil, bounds.size.height > 0 else { return }
+              window.isVisible, window.attachedSheet == nil, bounds.size.height > 0,
+              footerHeight.isFinite, footerHeight > 0 else { return }
         // Never fight user resizing, minimization, or native full-screen controls.
         guard !window.inLiveResize, !window.isMiniaturized,
               !window.styleMask.contains(.fullScreen) else { cancelFit(); return }
@@ -105,7 +121,8 @@ final class MainWindowFitMeasurement: NSView {
         let minimumHeight = max(window.minSize.height,
                                 max(window.contentMinSize.height, MainWindowFitPolicy.minimumContentHeight) + chrome)
         guard let target = MainWindowFitPolicy.targetFrame(current: current, visible: screen.visibleFrame,
-                                                           contentHeight: bounds.size.height, chromeHeight: chrome,
+                                                           contentHeight: bounds.size.height, footerHeight: footerHeight,
+                                                           chromeHeight: chrome,
                                                            minimumFrameHeight: minimumHeight) else { return }
         window.setFrame(target, display: true, animate: !reduceMotion)
     }

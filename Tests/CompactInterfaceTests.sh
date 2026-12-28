@@ -316,7 +316,19 @@ grep -Fq 'window.setFrame(target, display: true, animate: !reduceMotion)' MainWi
 grep -Fq 'NSWindow.willStartLiveResizeNotification' MainWindowFitView.swift
 grep -Fq 'guard !window.inLiveResize, !window.isMiniaturized,' MainWindowFitView.swift
 grep -Fq 'screen.visibleFrame' MainWindowFitView.swift
-echo 'Native resizable main window, optional bounded height fit and vertical scrolling source checks passed.' 
+# Instructions and About live in a pinned footer outside the scroll viewport.
+fixed_footer=$(awk '/private var footer: some View/{f=1} /^    var body: some View/{f=0} f' main.swift)
+grep -Fq 'Button("Instructions") { openInformation(.instructions) }' <<< "$fixed_footer"
+grep -Fq 'Button("About") { openInformation(.about) }' <<< "$fixed_footer"
+grep -Fq '.fixedSize(horizontal: false, vertical: true)' <<< "$fixed_footer"
+grep -Fq '.layoutPriority(1)' <<< "$fixed_footer"
+grep -Fq 'MainWindowFooterHeightKey.self, value: geometry.size.height' <<< "$fixed_footer"
+grep -Fq 'layout: windowFitLayout, footerHeight: presentation.footerHeight,' <<< "$main_window"
+grep -A2 -F 'reduceMotion: reduceMotion))' <<< "$main_window" | grep -Fq 'footer'
+grep -Fq '.onPreferenceChange(MainWindowFooterHeightKey.self)' <<< "$main_window"
+grep -Fq 'footerHeight.isFinite, footerHeight > 0 else { return }' MainWindowFitView.swift
+grep -Fq 'contentHeight + footerHeight + chromeHeight' MainWindowFitPolicy.swift
+echo 'Native resizable main window, optional bounded height fit, pinned footer and vertical scrolling source checks passed.' 
 test -s Resources/HartBeatOS-KnowledgeMultitool.png
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' build-mac.sh
 grep -Fq 'HartBeatOS-KnowledgeMultitool.png" | /usr/bin/shasum -a 256 -c -' install-mac.sh

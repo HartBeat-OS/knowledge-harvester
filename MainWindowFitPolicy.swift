@@ -12,13 +12,15 @@ enum MainWindowFitPolicy {
     // Height only. Preserve the current top edge whenever possible, with a
     // minimal upward/downward correction if the target would leave the display.
     static func targetFrame(current: CGRect, visible: CGRect, contentHeight: CGFloat,
-                            chromeHeight: CGFloat, minimumFrameHeight: CGFloat) -> CGRect? {
-        guard contentHeight.isFinite, contentHeight > 0, chromeHeight.isFinite,
+                            footerHeight: CGFloat, chromeHeight: CGFloat,
+                            minimumFrameHeight: CGFloat) -> CGRect? {
+        guard contentHeight.isFinite, contentHeight > 0, footerHeight.isFinite, footerHeight > 0,
+              chromeHeight.isFinite,
               chromeHeight >= 0, minimumFrameHeight.isFinite,
               minimumFrameHeight > 0, visible.size.height >= minimumFrameHeight else { return nil }
         // Use C-imported rectangle fields and initializers, matching the existing
         // WhisperWindowLayout policy for standalone Command Line Tools SDKs.
-        let height = min(visible.size.height, max(minimumFrameHeight, (contentHeight + chromeHeight).rounded(.up)))
+        let height = min(visible.size.height, max(minimumFrameHeight, (contentHeight + footerHeight + chromeHeight).rounded(.up)))
         let currentTop = current.origin.y + current.size.height
         let visibleTop = visible.origin.y + visible.size.height
         let top = min(visibleTop, max(visible.origin.y + height, currentTop))

@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10904)
+# v1.8.4 RC9 — development candidate (build 10905)
+
+- RC9 build 10905: fix the founder-reported clipping of Instructions and About in dynamic sizing. Keep both buttons in a non-scrolling bottom footer across dynamic/user-sized windows; give their full measured height (divider/buttons/padding) to the native fit calculation. The scrollable body yields when display space is limited. Preserve the default-on sizing preference, width, manual resize, scrolling, existing control actions/disabled states and all harvesting behavior.
 
 - RC9 build 10904: add default-on, remembered Settings preference “Automatically Resize Window to Fit Content.” Fit only the main window height on mode/section/layout changes, retaining width and top edge where possible and constraining height to the active display’s visible area. Uncheck to preserve the user-selected size. Manual sizing, native window controls and vertical scrolling remain available in both states; manual live resizing cancels pending fits. Suspend fitting during capture, processing and settings/model-manager activity; respect Reduce Motion. No changes to acquisition, package routing, permissions or dependencies.
 
