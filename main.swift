@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-// HartBeat OS Knowledge Harvester v1.8.4 RC9
+// HartBeat OS Knowledge Harvester v1.8.4
 // Version visible in application window for reproducible testing.
 private let hartBeatVideoVersion = InstalledRelease().headerLabel
 private let hartBeatVideoCompactVersion = InstalledRelease().compactHeaderLabel

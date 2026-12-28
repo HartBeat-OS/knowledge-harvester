@@ -1,4 +1,8 @@
-# v1.8.4 RC9 — development candidate (build 10909)
+# v1.8.4 — stable source release (build 10909)
+
+- Promote founder-accepted RC9 build 10909 to stable metadata, retain functionality and existing permission/backup safeguards; version-match documentation and prepare a verified compiled signing-input archive through native CI. No Developer ID or notarized consumer installer is included.
+
+## v1.8.4 RC9 development history
 
 - RC9 build 10909: increase compact Knowledge Harvester title to 17-point bold and show the installed version/candidate and build as two right-aligned muted caption lines. Keep the 180×58-point logo and compact row height; allow the title to scale modestly to fit narrower windows. Expanded header and session-only collapse remain unchanged.
 

@@ -1,6 +1,6 @@
 # HartBeat OS Knowledge Harvester — macOS setup and installation
 
-Version-matched setup for v1.8.4 RC9 (build 10909), the Apple Silicon macOS development candidate. Public stable release remains v1.8.3 (build 10874). No prebuilt Developer ID-signed or notarized application is supplied.
+Version-matched setup for **v1.8.4 (build 10909)**, the Apple Silicon macOS stable source edition. The compiled signing input is built and verified separately by native CI; no Developer ID-signed/notarized end-user download is available yet. Use the source route below for current installation.
 
 ## Requirements
 
@@ -31,10 +31,10 @@ Omit packages that you have not installed or do not use. Platform changes can br
 ## Build and install from the source release
 
 1. Install the prerequisites above if needed. Quit any previous version of the app with Command-Q.
-2. Open Terminal and create a fresh checkout from the development branch 1.8.4-RC9:
+2. Open Terminal and create a fresh checkout from the stable tag v1.8.4:
 
 ```bash
-BASE="$HOME/Developer/HartBeatOS/HartBeatOS-KnowledgeHarvester-v1.8.4-RC9"
+BASE="$HOME/Developer/HartBeatOS/HartBeatOS-KnowledgeHarvester-v1.8.4"
 RELEASE_DIR="$BASE"
 n=2
 while [ -e "$RELEASE_DIR" ] || [ -L "$RELEASE_DIR" ]; do
@@ -42,12 +42,12 @@ while [ -e "$RELEASE_DIR" ] || [ -L "$RELEASE_DIR" ]; do
     n=$((n+1))
 done
 mkdir -p "$HOME/Developer/HartBeatOS" && mkdir "$RELEASE_DIR" && \
-git clone --branch 1.8.4-RC9 --single-branch \
+git clone --branch v1.8.4 --single-branch \
   https://github.com/HartBeat-OS/knowledge-harvester.git "$RELEASE_DIR" && \
 cd "$RELEASE_DIR" && git rev-parse HEAD
 ```
 
-3. Stay in the newly cloned folder (if you open a new Terminal, return to that folder with cd). A “not a git repository” error means you are in the wrong directory. Verify the displayed commit against the [RC9 candidate branch](https://github.com/HartBeat-OS/knowledge-harvester/tree/1.8.4-RC9) and your supplied test-build commit. Review the scripts, then run:
+3. Stay in the newly cloned folder (if you open a new Terminal, return to that folder with cd). A “not a git repository” error means you are in the wrong directory. Verify the displayed commit against the [v1.8.4 release](https://github.com/HartBeat-OS/knowledge-harvester/releases/tag/v1.8.4). Review the scripts, then run:
 
 ```bash
 bash build-mac.sh && bash install-mac.sh --install
@@ -67,7 +67,7 @@ APP="/Applications/HartBeat OS Knowledge Harvester.app"
 open "$APP"
 ```
 
-Expected: version 1.8.4, build 10909, with release-candidate marker RC9, under the Knowledge Harvester name. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
+Expected: version 1.8.4, build 10909, with no release-candidate marker, under the Knowledge Harvester name. This includes upgrade from the accepted RC9 build 10909 and reinstall of the same stable build. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
 
 ## macOS recording permissions
 
@@ -113,6 +113,6 @@ Open About. The app reads its installed version and build from its own bundle an
 
 ## Distribution limitations
 
-This stable release provides source, not a signed/notarized installer. The macOS build and all local model/tool installations are performed on the user's machine. Dependency versions, platform accessibility and codec obligations can vary. See Credits & Licenses and the release notes. Do not interpret an available URL, a media file, or machine-generated transcript as an authorization to redistribute that material.
+This stable release provides source for local installation, not a Developer ID-signed/notarized consumer installer. A CI-produced ad-hoc-signed archive is intended as signing input only, not as a Gatekeeper-approved distribution. Do not use it as an ordinary user installer or remove quarantine attributes. A later consumer package must pass Developer ID signing, notarization, stapling and clean-Mac installation checks. Local model/tool installations remain separate. Dependency versions, platform accessibility and codec obligations can vary. See Credits & Licenses and the release notes. Do not interpret an available URL, a media file, or machine-generated transcript as an authorization to redistribute that material.
 
 The default master is `~/Downloads`; new output goes in its fixed child `HartBeat_OS_Knowledge_Harvester_Library`. Upgrades preserve the master location (former default library names use their parent). No existing files or folders are moved, renamed or deleted. The chosen master must exist; reconnect external volumes before processing.

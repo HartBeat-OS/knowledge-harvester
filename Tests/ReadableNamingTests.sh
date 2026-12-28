@@ -20,9 +20,11 @@ echo "Readable naming and bundled test guide source checks passed."
 build=$(awk '/<key>CFBundleVersion<\/key>/ { getline; gsub(/^[[:space:]]*<string>|<\/string>[[:space:]]*$/, ""); print; exit }' Info.plist)
 version=$(awk '/<key>CFBundleShortVersionString<\/key>/ { getline; gsub(/^[[:space:]]*<string>|<\/string>[[:space:]]*$/, ""); print; exit }' Info.plist)
 candidate=$(awk '/<key>HartBeatReleaseCandidate<\/key>/ { getline; gsub(/^[[:space:]]*<string>|<\/string>[[:space:]]*$/, ""); print; exit }' Info.plist)
-[[ "$build" =~ ^[0-9]+$ && "$candidate" =~ ^RC[0-9]+$ ]]
+[[ "$build" =~ ^[0-9]+$ && -z "$candidate" ]]
+! grep -Fq '<key>HartBeatReleaseCandidate</key>' Info.plist
 grep -Fq "== $build ]]" install-mac.sh
-grep -Fq "$build:$candidate)" install-mac.sh
-grep -Fq "Installed v$version $candidate build $build" install-mac.sh
+grep -Fq "$build:RC9|$build:)" install-mac.sh
+grep -Fq 'plist "$1" HartBeatReleaseCandidate >/dev/null 2>&1 || return 1' install-mac.sh
+grep -Fq "Installed v$version build $build" install-mac.sh
 bash -n install-mac.sh
-echo "Installer candidate identity matches Info.plist."
+echo "Stable installer identity, RC upgrade and stable reinstall allowlist match Info.plist."

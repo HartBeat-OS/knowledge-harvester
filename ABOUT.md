@@ -1,5 +1,7 @@
 # About HartBeat OS Knowledge Harvester
 
+Stable release v1.8.4 · build 10909 · Apple Silicon macOS. Source installation is available; a signed and notarized consumer download is pending.
+
 Harvest. Extract. Organize Knowledge. Empower Your AI.
 
 Go Beyond Prompting. Feed Your AI with Harvested Knowledge. Create Better Anything. Good Input = Good Output.

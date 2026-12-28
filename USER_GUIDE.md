@@ -1,4 +1,4 @@
-# Instructions — HartBeat OS Knowledge Harvester v1.8.4 RC9
+# Instructions — HartBeat OS Knowledge Harvester v1.8.4 · build 10909
 
 ## From media to reusable knowledge
 
