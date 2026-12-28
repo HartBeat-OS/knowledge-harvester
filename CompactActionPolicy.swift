@@ -11,17 +11,12 @@ enum DirectDownloadActionPolicy {
     }
 }
 
-// The header is a presentation preference, independent of harvesting mode.
-enum CompactHeaderPreference {
-    static let key = "hartbeatKnowledgeHeaderExpanded"
+// Each new main-window session starts expanded. Header visibility is
+// presentation-only and must never be restored from persistent preferences.
+struct CompactHeaderSession {
+    private(set) var expanded = true
 
-    static func expanded(in defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: key) as? Bool ?? true
-    }
-
-    static func remember(_ expanded: Bool, in defaults: UserDefaults = .standard) {
-        defaults.set(expanded, forKey: key)
-    }
+    mutating func toggle() { expanded.toggle() }
 }
 
 enum KnowledgeAction: String, CaseIterable, Identifiable {

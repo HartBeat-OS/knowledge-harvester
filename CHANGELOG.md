@@ -1,4 +1,6 @@
-# v1.8.4 RC9 — development candidate (build 10907)
+# v1.8.4 RC9 — development candidate (build 10908)
+
+- RC9 build 10908: always open the main header expanded to preserve visibility of the HartBeat OS website, invitation, sharing and feedback/review links. Collapse/expand is held only in the current main-window session, including across modes; ignore the previous persisted header preference without modifying it. All other preferences, compact branding, layout and automatic sizing remain unchanged.
 
 - RC9 build 10907: add a separate expanded/down and compact/right header disclosure. The original full branding stays intact; compact branding shows the linked HartBeat OS logo and Knowledge Harvester text alongside it, with the existing global controls directly below. Expanded by default; remember preference separately from selected mode. Integrate with existing optional automatic height fitting and busy suspension; preserve scrolling, fixed footer, controls, links, output and harvesting behavior.
 

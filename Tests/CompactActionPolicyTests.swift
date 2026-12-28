@@ -7,13 +7,26 @@ struct CompactActionPolicyTests {
         guard let defaults = UserDefaults(suiteName: suite) else { fatalError("Cannot create test preferences") }
         defer { defaults.removePersistentDomain(forName: suite) }
         precondition(KnowledgeAction.restored(from: defaults) == .download)
-        precondition(CompactHeaderPreference.expanded(in: defaults))
-        CompactHeaderPreference.remember(false, in: defaults)
-        precondition(!CompactHeaderPreference.expanded(in: defaults))
+        // An upgraded 10907 profile may still hold a collapsed preference.
+        // Never read, overwrite or delete that legacy key in the new session.
+        let legacyKey = "hartbeatKnowledgeHeaderExpanded"
+        defaults.set(false, forKey: legacyKey)
+        var header = CompactHeaderSession()
+        precondition(header.expanded)
+        header.toggle()
+        precondition(!header.expanded)
         precondition(KnowledgeAction.restored(from: defaults) == .download)
-        CompactHeaderPreference.remember(true, in: defaults)
-        precondition(CompactHeaderPreference.expanded(in: defaults))
-        print("Compact header preference tests passed (default expanded, remembered collapse/expand, no mode change).")
+        for action in KnowledgeAction.allCases {
+            action.remember(in: defaults)
+            precondition(!header.expanded)
+        }
+        precondition(CompactHeaderSession().expanded)
+        precondition(!header.expanded)
+        header.toggle()
+        precondition(header.expanded)
+        precondition(defaults.object(forKey: legacyKey) as? Bool == false)
+        KnowledgeAction.download.remember(in: defaults)
+        print("Compact header session tests passed (expanded each launch, collapse retained across mode changes, legacy preference ignored, session-only toggle).")
         precondition(KnowledgeAction.allCases == [.download, .video, .local, .audio, .screenshot, .localVisual])
         precondition(!KnowledgeAction.automaticVisualEnabled(in: defaults))
         defaults.set(true, forKey: KnowledgeAction.automaticVisualKey)

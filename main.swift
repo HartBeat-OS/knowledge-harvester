@@ -1538,9 +1538,10 @@ enum MainPanel: String, Identifiable {
 @MainActor
 final class CompactPresentation: ObservableObject {
     @Published var selected: KnowledgeAction
-    @Published var headerExpanded = CompactHeaderPreference.expanded() {
-        didSet { CompactHeaderPreference.remember(headerExpanded) }
-    }
+    @Published private var headerSession = CompactHeaderSession()
+    var headerExpanded: Bool { headerSession.expanded }
+
+    func toggleHeader() { headerSession.toggle() }
     @Published var setupExpanded: Bool
     @Published var destinationExpanded = false
     @Published var fitGeometry = MainWindowFitGeometry()
@@ -1788,7 +1789,7 @@ struct ContentView: View {
     // It changes presentation only; no acquisition action or mode is selected.
     private var headerDisclosure: some View {
         Button {
-            presentation.headerExpanded.toggle()
+            presentation.toggleHeader()
         } label: {
             Image(systemName: presentation.headerExpanded ? "chevron.down" : "chevron.right")
                 .font(.system(size: 12, weight: .semibold))

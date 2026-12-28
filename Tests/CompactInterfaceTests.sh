@@ -224,14 +224,17 @@ grep -Fq 'HartBeatLogo().frame(width: 180, height: 58)' <<< "$compact_header"
 grep -Fq 'Text("Knowledge Harvester")' <<< "$compact_header"
 ! grep -Eq 'FeedbackInvitationButton|KnowledgeMultitoolBadge|hartBeatVideoVersion|openInformation\(\.shareApp\)' <<< "$compact_header"
 disclosure=$(awk '/private var headerDisclosure: some View/{f=1} /private var expandedHeaderBranding: some View/{f=0} f' main.swift)
-grep -Fq 'presentation.headerExpanded.toggle()' <<< "$disclosure"
+grep -Fq 'presentation.toggleHeader()' <<< "$disclosure"
 grep -Fq 'presentation.headerExpanded ? "chevron.down" : "chevron.right"' <<< "$disclosure"
 grep -Fq '.accessibilityLabel(presentation.headerExpanded ? "Collapse header" : "Expand header")' <<< "$disclosure"
 ! grep -Eq 'executeSelected|\.download\(|beginScreenCapture|beginSystemAudioCapture|\.choose\(' <<< "$disclosure"
-grep -Fq '@Published var headerExpanded = CompactHeaderPreference.expanded()' main.swift
-grep -Fq 'didSet { CompactHeaderPreference.remember(headerExpanded) }' main.swift
+grep -Fq '@Published private var headerSession = CompactHeaderSession()' main.swift
+grep -Fq 'var headerExpanded: Bool { headerSession.expanded }' main.swift
+grep -Fq 'func toggleHeader() { headerSession.toggle() }' main.swift
+grep -Fq 'private(set) var expanded = true' CompactActionPolicy.swift
+! grep -Eq 'CompactHeaderPreference|hartbeatKnowledgeHeaderExpanded|@AppStorage.*headerExpanded' main.swift CompactActionPolicy.swift
 grep -Fq 'sections: [presentation.headerExpanded, presentation.batchMode' main.swift
-echo 'Collapsible branding header, original logo, remembered preference and structural fit trigger passed.' 
+echo 'Collapsible branding header, original logo, expanded-on-launch session and structural fit trigger passed.' 
 echo 'Neutral feedback chooser routes, optional links, independent logo and repository-title hover checks passed.'
 
 # The seven native utility buttons (including header disclosure) and platform menu use the same fill transition.
