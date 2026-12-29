@@ -293,17 +293,17 @@ struct IllustratedGuidePanel: View {
             file("video.mp4", 0, "video", .red, detail: "Playable video. Review what was actually shown or said.")
             file("audio.mp3 / audio-original.caf", 0, "waveform", .orange, detail: "Listen to captured audio; CAF preserves original system-audio capture.")
             file("transcript.md", 0, detail: "Readable speech-to-text or source captions; primary text for AI research.")
-            file("description.txt / description.md", 0, "doc.text", .green, detail: "Source-provided description; Markdown version appears in ZIP when available.")
+            file("description.txt / description.md", 0, "doc.text", .green, detail: "Source-provided description; Original and Markdown versions appear in ZIP when available.")
             file("hashtags.txt", 0, "number", .green, detail: "Published hashtags when available; useful for topics and search.")
             file("source-url.txt", 0, "link", .teal, detail: "Original URL, when supplied; trace the material to its source.")
             file("Screenshot_….png / .jpg / -BG-Transparent.png", 0, "photo", .pink, detail: "Original or compressed still image; optional transparent foreground.")
             file("knowledge-library.md", 0, "books.vertical", .blue, detail: "Creator index with dated transcript links. Start here for a batch.")
             file("knowledge-package.md", 0, "doc.text", .purple, detail: "Visual package guide linking snapshots to actual video times.")
             file("Snapshots/ · snapshot-index.json", 0, "photo.on.rectangle", .purple, detail: "Numbered images and a machine-readable timestamp index.")
-            file("transcript-timestamped.srt / .md · captions.srt", 0, "clock", .purple, detail: "Available timed speech cues; Markdown version is used in ZIP.")
+            file("transcript-timestamped.srt / .md · captions.srt", 0, "clock", .purple, detail: "Available original timed speech cues and readable Markdown in ZIP.")
             file("metadata.json / capture-metadata.json / creator-index.json", 0, "doc.badge.gearshape", .secondary, detail: "Capture details, source identity or batch records, depending on the workflow.")
             file("media-status.txt / transcript-status.txt / batch-status.json / batch-failures.json", 0, "exclamationmark.circle", .secondary, detail: "Check these if an output is missing; a file name alone does not prove success.")
-            file("AI-Knowledge-Feed-Package.zip", 0, "archivebox", .orange, detail: "Optional knowledge-only export; no original video or audio.")
+            file("AI-Knowledge-Feed-Package.zip", 0, "archivebox", .orange, detail: "Verified compact evidence ZIP; optional complete profile includes source media.")
         }
         .padding(10).background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.055)))
     }
@@ -319,9 +319,9 @@ struct IllustratedGuidePanel: View {
             GuideArrow()
             HStack(alignment: .top, spacing: 8) {
                 GuideTile(icon: "folder", title: "Local package", detail: "Snapshots (JPG or PNG), Markdown guide, JSON index, available source text/cues and optional ZIP. Original media stays in its original location. Manual copy option is off by default; if selected, a verified Source Video copy stays outside the ZIP.", tint: .blue)
-                GuideTile(icon: "archivebox", title: "AI-ready ZIP", detail: "knowledge-package.md, numbered JPEGs, available transcript.md, transcript-timestamped.md, description.md, hashtags.txt and source-url.txt.", tint: .orange)
+                GuideTile(icon: "archivebox", title: "AI-ready ZIP", detail: "Guide, numbered JPEGs, snapshot index, optional OCR, original SRT, Markdown, source context and SHA-256 manifest.", tint: .orange)
             }
-            caption("No MP3, MP4, raw JSON or SRT in the ZIP. Contents are verified before saving; available text differs by source.")
+            caption("Compact ZIP excludes original media; complete profile includes the video and available associated audio. Source JSON/logs are not copied. Contents and hashes are verified before saving.")
             GuideArrow()
             GuideTile(icon: "checkmark.shield", title: "Review, then use with your AI", detail: "Open the completed folder automatically using the remembered destination-folder checkbox, or use Show Packages. Unzip if needed. Give supported files to your chosen AI tool, ask it to cite source and timestamps, and verify findings against the original. Nothing is uploaded automatically.", tint: .green)
         }
