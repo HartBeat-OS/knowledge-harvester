@@ -1,4 +1,4 @@
-# Instructions — HartBeat OS Knowledge Harvester v1.8.5 RC1 · build 10910
+# Instructions — HartBeat OS Knowledge Harvester v1.8.5 RC2 · build 10911
 
 ## From media to reusable knowledge
 
@@ -123,3 +123,7 @@ During a long processing job, a pinned panel shows elapsed time, the active stag
 ## Test your installation and readable names
 
 Open Settings → Setup & Installation → Test Your Installation for the bundled original Test.mp3 and Test.aiff and the step-by-step local transcription check. New user-facing folders and filenames use descriptive names with numeric suffixes for duplicates. Screenshots use the capture date and time; their PNG, JPG and transparent variants share the same numbered stem. Each new explicit Local Media job uses transcript.md and transcript-timestamped.srt within its own unique numbered folder; older numbered transcript pairs remain unchanged. Existing files and folders are not renamed or migrated. Internal IDs and temporary staging names are retained for provenance and safety.
+
+### RC2 knowledge evidence quality
+
+The ZIP manifest records per-file cue timing diagnostics, including material duration overruns (>0.1 s), rounding overruns, invalid ranges, out-of-order starts and overlaps. Repeated adjacent phrases and dense cues are review hints only. Extra byte-identical raw caption aliases are listed in `captionAliases` and `omissions`; distinct captions and the timed transcript remain separate. `platformPostID` is derived only from an explicit recognized platform URL, while `sourceID` remains the legacy identifier. The optional `extractorMediaID` and `identityProvenance` describe its provenance. These are not verified facts. Original local files remain unchanged.

@@ -864,7 +864,6 @@ final class VideoModel: ObservableObject {
         }
         let videoFile = videoFolder + "/video.mp4"
         let audioFile = videoFolder + "/audio.mp3"
-        var mediaNote = ""
         if hasVideo {
             // Normalize to widely playable H.264/AAC, including YouTube codecs.
             let normalized = staging + "/.validated-video.mp4"
@@ -881,9 +880,6 @@ final class VideoModel: ObservableObject {
             try validatePlayable(normalized, ffmpeg: ffmpeg, session: session)
             // The exclusive new folder never replaces any prior harvest.
             try fm.moveItem(atPath: normalized, toPath: videoFile)
-            if !hasAudio { mediaNote = "Silent video: no audio stream; no audio file generated." }
-        } else {
-            mediaNote = "Audio-only source: no MP4 generated."
         }
         if hasAudio {
             let preparedAudio = staging + "/.validated-audio.mp3"
@@ -897,7 +893,7 @@ final class VideoModel: ObservableObject {
         try (link + "\n").write(
             toFile: videoFolder + "/source-url.txt", atomically: true, encoding: .utf8
         )
-        try (mediaNote + "\n").write(
+        try (KnowledgeEvidenceQuality.mediaStatus(hasVideo: hasVideo, hasAudio: hasAudio) + "\n").write(
             toFile: videoFolder + "/media-status.txt", atomically: true, encoding: .utf8
         )
 
