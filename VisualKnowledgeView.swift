@@ -109,10 +109,11 @@ struct VisualKnowledgeView: View {
     @AppStorage("ivkeOCR") private var recognizeText = true
     @AppStorage("ivkeTimestampTranscript") private var timestampTranscript = true
     @AppStorage("ivkeZip") private var zip = true
+    @AppStorage("ivkeFullEvidence") private var fullEvidence = false
     @AppStorage(VisualCompletionPolicy.openDestinationKey) private var openDestination = true
     private var options: VisualOptions {
         VisualOptions(mode: mode, sensitivity: sensitivity, interval: min(600, max(1, interval)),
-                      format: format, recognizeText: recognizeText, timestampTranscript: timestampTranscript, zip: zip)
+                      format: format, recognizeText: recognizeText, timestampTranscript: timestampTranscript, zip: zip, includeMedia: fullEvidence)
     }
 
     var body: some View {
@@ -182,9 +183,9 @@ struct VisualKnowledgeView: View {
                         Picker("Sensitivity", selection: $sensitivity) {
                             ForEach(VisualSensitivity.allCases) { item in Text(item.rawValue).tag(item) }
                         }
-                        Toggle("Use on-device text recognition (OCR)", isOn: $recognizeText)
                         Text("Samples visual changes every second. Stable changes are preferred. No cloud or vision LLM required.").font(.caption).foregroundStyle(.secondary)
                     }
+                    Toggle("Use on-device text recognition (OCR) and include snapshot text in ZIP", isOn: $recognizeText)
                     Text("Accuracy notice: Frame extraction is selective and approximate. Some frames, slides or important details may be missed; 100% capture is not guaranteed. Verify important information against the original video before relying on the extracted results.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if mode.usesInterval {
@@ -195,8 +196,13 @@ struct VisualKnowledgeView: View {
                     }.pickerStyle(.segmented)
                     Toggle("Generate transcript if missing (Whisper)", isOn: $timestampTranscript)
                     Text("Existing library transcripts and timed cues are reused. Older plain-only transcripts stay plain. A manual harvest can generate missing speech; automatic frame harvesting never retries transcription.").font(.caption).foregroundStyle(.secondary)
-                    Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)", isOn: $zip)
-                    Text("Manual harvests use the Intelligent Video Frame Harvester folder. Automatic harvests stay beside the acquired video. Originals are never altered. ZIP contains only Markdown, hashtags, source URL and JPEGs.").font(.caption).foregroundStyle(.secondary)
+                    Toggle("Create AI Knowledge Feed Package ZIP", isOn: $zip)
+                    if zip {
+                        Toggle("Complete Knowledge Package — include source video and available audio", isOn: $fullEvidence)
+                        Text(fullEvidence ? "Full evidence: includes the selected video and available associated audio. Expect roughly the source media size in extra ZIP bytes, plus temporary verification space. Review before sharing." : "Compact AI package: transcripts, raw captions, descriptions, status/identity, image index, all snapshots, optional OCR and verified file manifest.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("Manual harvests use the Intelligent Video Frame Harvester folder. Automatic harvests stay beside the acquired video. Originals are never altered. Nothing is uploaded automatically.").font(.caption).foregroundStyle(.secondary)
                     if allowsManualSelection {
                         Toggle("Copy original source video into the destination folder", isOn: $model.copySourceVideo)
                             .help("Optional for this manual run only. Copies each original into its own package’s Source Video folder, outside the AI Feed ZIP. Requires additional storage; originals are never altered.")
