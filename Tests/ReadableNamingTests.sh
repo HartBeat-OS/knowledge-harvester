@@ -20,10 +20,10 @@ echo "Readable naming and bundled test guide source checks passed."
 build=$(awk '/<key>CFBundleVersion<\/key>/ { getline; gsub(/^[[:space:]]*<string>|<\/string>[[:space:]]*$/, ""); print; exit }' Info.plist)
 version=$(awk '/<key>CFBundleShortVersionString<\/key>/ { getline; gsub(/^[[:space:]]*<string>|<\/string>[[:space:]]*$/, ""); print; exit }' Info.plist)
 candidate=$(awk '/<key>HartBeatReleaseCandidate<\/key>/ { getline; gsub(/^[[:space:]]*<string>|<\/string>[[:space:]]*$/, ""); print; exit }' Info.plist)
-[[ "$build" == 10910 && "$version" == 1.8.5 && "$candidate" == RC1 ]]
+[[ "$build" == 10911 && "$version" == 1.8.5 && "$candidate" == RC2 ]]
 grep -Fq "== $build ]]" install-mac.sh
-grep -Fq "$build:RC1)" install-mac.sh
-grep -Fq '[[ "$(plist "$1" HartBeatReleaseCandidate)" == RC1 ]]' install-mac.sh
-grep -Fq "Installed v$version RC1 build $build" install-mac.sh
+grep -Fq "$build:RC2)" install-mac.sh
+grep -Fq '[[ "$(plist "$1" HartBeatReleaseCandidate)" == RC2 ]]' install-mac.sh
+grep -Fq "Installed v$version RC2 build $build" install-mac.sh
 bash -n install-mac.sh
 echo "Candidate installer identity, older release upgrade and RC reinstall allowlist match Info.plist."
