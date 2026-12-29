@@ -6,11 +6,9 @@ APP="$PWD/build/HartBeat OS Knowledge Harvester.app"
 PLIST="$APP/Contents/Info.plist"
 [[ -d "$APP" && ! -L "$APP" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$PLIST")" == com.hartbeatos.videodownloader ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$PLIST")" == 1.8.4 ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$PLIST")" == 10909 ]]
-if /usr/libexec/PlistBuddy -c 'Print HartBeatReleaseCandidate' "$PLIST" >/dev/null 2>&1; then
-  echo "Refusing to package a release candidate as stable." >&2; exit 1
-fi
+[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$PLIST")" == 1.8.5 ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$PLIST")" == 10910 ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print HartBeatReleaseCandidate' "$PLIST")" == RC1 ]]
 [[ "$(/usr/bin/lipo -archs "$APP/Contents/MacOS/HartBeatVideo")" == arm64 ]]
 /usr/bin/codesign --verify --strict --verbose=2 "$APP"
 DETAILS=$(/usr/bin/codesign -d --verbose=4 "$APP" 2>&1)
@@ -23,7 +21,7 @@ git diff --quiet HEAD --
 OUT="$PWD/build/distribution"
 [[ ! -e "$OUT" && ! -L "$OUT" ]] || { echo "Use a fresh build directory." >&2; exit 1; }
 mkdir "$OUT"
-NAME="HartBeatOS-KnowledgeHarvester-v1.8.4-build10909-arm64-UNNOTARIZED-signing-input.zip"
+NAME="HartBeatOS-KnowledgeHarvester-v1.8.5-RC1-build10910-arm64-UNNOTARIZED-signing-input.zip"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/$NAME"
 CHECK=$(mktemp -d "$PWD/build/.verify-signing-input.XXXXXX")
 /usr/bin/ditto -x -k "$OUT/$NAME" "$CHECK"
@@ -36,6 +34,6 @@ cmp "$PLIST" "$EXTRACTED/Contents/Info.plist"
   cd "$OUT"
   /usr/bin/shasum -a 256 "$NAME" > SHA256SUMS.txt
   /usr/bin/shasum -a 256 -c SHA256SUMS.txt
-  printf 'Source commit: %s\nVersion: 1.8.4\nBuild: 10909\nArchitecture: arm64\nSigning: ad-hoc (NOT Developer ID or notarized)\nPurpose: maintainer signing input; NOT a consumer installer\n' "$SHA" > BUILD-PROVENANCE.txt
+  printf 'Source commit: %s\nVersion: 1.8.5 RC1\nBuild: 10910\nArchitecture: arm64\nSigning: ad-hoc (NOT Developer ID or notarized)\nPurpose: maintainer test candidate signing input; NOT a stable release or consumer installer\n' "$SHA" > BUILD-PROVENANCE.txt
 )
 echo "Verified compiled signing input: $OUT/$NAME"

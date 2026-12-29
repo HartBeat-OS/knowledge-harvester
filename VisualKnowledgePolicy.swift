@@ -26,6 +26,9 @@ struct VisualOptions: Codable, Sendable {
     let recognizeText: Bool
     let timestampTranscript: Bool
     let zip: Bool
+    // Optional for decoding earlier local snapshot indexes. Off unless explicitly selected.
+    var includeMedia: Bool? = nil
+    var fullEvidence: Bool { includeMedia == true }
 
     static let defaultMode: VisualMode = .hybrid
     static let defaultSensitivity: VisualSensitivity = .detailed
@@ -39,7 +42,7 @@ struct VisualOptions: Codable, Sendable {
                     interval: min(600, max(1, interval)),
                     format: VisualImageFormat(rawValue: defaults.string(forKey: "ivkeFormat") ?? "") ?? .jpeg,
                     recognizeText: enabled("ivkeOCR"), timestampTranscript: enabled("ivkeTimestampTranscript"),
-                    zip: enabled("ivkeZip"))
+                    zip: enabled("ivkeZip"), includeMedia: defaults.bool(forKey: "ivkeFullEvidence"))
     }
 }
 // Finder behavior is a UI preference, deliberately excluded from the exported VisualOptions manifest.
