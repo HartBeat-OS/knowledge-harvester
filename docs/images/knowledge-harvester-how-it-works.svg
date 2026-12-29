@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 950" role="img" aria-labelledby="title desc">
+  <title id="title">How HartBeat OS Knowledge Harvester works</title>
+  <desc id="desc">Videos and reels, audio and podcasts, and screen captures are prepared locally. Depending on the source and selected workflow, the app produces transcripts, visual frames and source details. For video workflows, users can create an optional AI Knowledge Feed Package, review the contents, and select compatible files to provide to ChatGPT, Claude, Gemini or local language models. There is no automatic upload.</desc>
+  <rect width="1100" height="950" rx="0" fill="#0b0b0b"/>
+  <rect x="22" y="18" width="1056" height="914" rx="32" fill="#191919" stroke="#444" stroke-width="2"/>
+  <g fill="none" stroke="#9ba9ba" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M225 168 V205 H875 V168 M550 168 V244"/>
+    <path d="M540 232 L550 244 L560 232"/>
+    <path d="M550 373 V406 H225 V439 M550 406 H875 V439 M550 406 V439"/>
+    <path d="M225 531 V559 H875 V531 M550 531 V581"/>
+    <path d="M550 649 V686 M540 674 L550 686 L560 674"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="30" text-anchor="middle" fill="#f4f4f4">
+    <g fill="#24262a" stroke="#758397" stroke-width="3">
+      <rect x="83" y="64" width="284" height="104" rx="20"/>
+      <rect x="408" y="64" width="284" height="104" rx="20"/>
+      <rect x="733" y="64" width="284" height="104" rx="20"/>
+      <rect x="83" y="439" width="284" height="92" rx="19"/>
+      <rect x="408" y="439" width="284" height="92" rx="19"/>
+      <rect x="733" y="439" width="284" height="92" rx="19"/>
+    </g>
+    <text x="225" y="127">Videos &amp; reels</text>
+    <text x="550" y="127">Audio &amp; podcasts</text>
+    <text x="875" y="127">Screen captures</text>
+    <rect x="145" y="248" width="810" height="125" rx="25" fill="#b8181b"/>
+    <text x="550" y="296" font-size="35" font-weight="700">HartBeat OS Knowledge Harvester</text>
+    <text x="550" y="338" font-size="29">Local-first processing</text>
+    <text x="225" y="496">Transcripts</text>
+    <text x="550" y="496">Visual frames</text>
+    <text x="875" y="496">Source details</text>
+    <rect x="190" y="581" width="720" height="68" rx="17" fill="#d6b23b"/>
+    <text x="550" y="610" font-size="29" font-weight="700" fill="#111">AI Knowledge Feed Package</text>
+    <text x="550" y="636" font-size="19" font-weight="600" fill="#111">Optional for video workflows</text>
+    <text x="550" y="714" font-size="22" fill="#cbd5e1">Review and select compatible files</text>
+    <g fill="#303030">
+      <rect x="48" y="739" width="245" height="72" rx="15"/>
+      <rect x="300" y="739" width="245" height="72" rx="15"/>
+      <rect x="552" y="739" width="245" height="72" rx="15"/>
+      <rect x="804" y="739" width="245" height="72" rx="15"/>
+    </g>
+    <text x="170" y="784" font-size="28">ChatGPT</text>
+    <text x="422" y="784" font-size="28">Claude</text>
+    <text x="674" y="784" font-size="28">Gemini</text>
+    <text x="926" y="784" font-size="28">Local LLMs</text>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#c9c9c9">
+    <text x="55" y="849">Outputs vary by source and selected workflow.</text>
+    <text x="55" y="879">Provide compatible AI systems with selected, reviewed knowledge files.</text>
+    <text x="55" y="909">No automatic upload; support and file limits vary by model.</text>
+  </g>
+</svg>

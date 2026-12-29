@@ -4,7 +4,11 @@
 
 **Go Beyond Prompting. Feed Your AI with Harvested Knowledge. Create Better Anything.**
 
-**Good Input = Good Output.**
+**Human Era: Good Input = Good Output.**
+
+**Age of Human and AI: Better Knowledge Input = Exponential Output. Empowering you to Create Better Anything.**
+
+This is our guiding philosophy, not a measured performance multiplier or a guarantee of AI outcomes.
 
 Harvest. Extract. Organize Knowledge. Empower Your AI.
 
@@ -45,6 +49,10 @@ New in v1.8.2: share the FREE app with an editable invitation, greeting, Apple S
 - **Native controls:** Resizable and vertically scrollable main window with optional automatic height fitting, full-width sections, optional screenshot clipboard copy, local Whisper Transcription Model Manager in Settings, illustrated instructions, independent resizable help windows, full-size invitation artwork and voluntary feedback. The offline How It Works window explains visual frame extraction, and a pinned processing panel shows live elapsed time and estimates only from measured stage progress.
 
 ### Go Beyond Prompting: Feed Your AI with Visual Knowledge
+
+![How Knowledge Harvester works: local-first processing of authorized media, available transcripts, selected visual frames and source details, optional video knowledge package, and user-selected compatible AI inputs.](docs/images/knowledge-harvester-how-it-works.svg)
+
+[How Knowledge Harvester works — the complete workflow](docs/HOW_KNOWLEDGE_HARVESTER_WORKS.md)
 
 Many AI systems cannot accept video directly, and even video-capable models can have duration, context, file-size and token limits. Use your local computer to prepare a reusable visual knowledge package locally without using provider tokens for frame extraction, OCR or local Whisper transcription. Supply your prompt, the relevant timestamped transcript when speech is available, and the selected images to a compatible multimodal AI. Silent reels and slide-only videos can be useful even without a transcript. The optional AI Knowledge Feed Package ZIP (AI-Knowledge-Feed-Package.zip) bundles every saved frame as a timestamped JPEG, available transcripts and source information, and a Markdown index in one archive per video. Upload it if your AI accepts ZIP files, or unzip it and choose the inputs your AI supports. External AI analysis can still consume provider tokens or incur fees. Improved output and token savings are not guaranteed; verify the extracted material against the original.
 
