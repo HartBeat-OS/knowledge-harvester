@@ -754,7 +754,8 @@ final class VideoModel: ObservableObject {
         link: String,
         platform: String,
         destination: String,
-        browserAuthentication: (browser: String, profile: String)? = nil, session: ProcessingSession? = nil
+        browserAuthentication: (browser: String, profile: String)? = nil, session: ProcessingSession? = nil,
+        automationPublicOnly: Bool = false
     ) throws -> String {
         let fm = FileManager.default
         let tools = ["/opt/homebrew/bin", "/usr/local/bin"]
@@ -764,6 +765,16 @@ final class VideoModel: ObservableObject {
             ])
         }
         let videoTool = toolDir + "/yt-dlp"
+        // The developer CLI must not inherit browser credentials or extractor configuration.
+        if automationPublicOnly && browserAuthentication != nil {
+            throw NSError(domain: "HartBeatDownloader", code: 32, userInfo: [NSLocalizedDescriptionKey: "Automation does not allow browser authentication."])
+        }
+        let publicAutomationOptions = automationPublicOnly ? [
+            "--ignore-config", "--no-plugin-dirs", "--no-cookies", "--no-cookies-from-browser",
+            "--no-cache-dir", "--no-remote-components", "--socket-timeout", "30",
+            "--retries", "1", "--fragment-retries", "1", "--extractor-retries", "1",
+            "--max-filesize", "256M", "--match-filters", "!is_live & duration <= 900"
+        ] : []
         guard let ffmpegDir = tools.first(where: { fm.isExecutableFile(atPath: $0 + "/ffmpeg") }) else {
             throw NSError(domain: "HartBeatDownloader", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: "ffmpeg missing. Run: brew install ffmpeg"
@@ -784,9 +795,9 @@ final class VideoModel: ObservableObject {
         defer { try? fm.removeItem(atPath: staging) }
 
         let denoPath = tools.map { $0 + "/deno" }.first(where: { fm.isExecutableFile(atPath: $0) })
-        let youtubeOptions: [String] = platform == "YouTube" && denoPath != nil ? [
-            "--js-runtimes", "deno:" + denoPath!, "--remote-components", "ejs:npm"
-        ] : []
+        let youtubeOptions: [String] = platform == "YouTube" && denoPath != nil
+            ? ["--js-runtimes", "deno:" + denoPath!] + (automationPublicOnly ? [] : ["--remote-components", "ejs:npm"])
+            : []
         if platform == "YouTube" && denoPath == nil {
             throw NSError(domain: "HartBeatDownloader", code: 4, userInfo: [
                 NSLocalizedDescriptionKey: "Deno not found. Run: brew install deno"
@@ -812,7 +823,7 @@ final class VideoModel: ObservableObject {
         do {
             session?.begin("Downloading media · current stream")
             let progressArguments = session == nil ? ["--no-progress"] : ProcessingSignals.downloadArguments
-            output = try run(videoTool, youtubeOptions + authenticationOptions + progressArguments + [
+            output = try run(videoTool, youtubeOptions + publicAutomationOptions + authenticationOptions + progressArguments + [
             "--no-playlist", "--ffmpeg-location", ffmpegDir,
             "--no-write-subs", "--no-write-auto-subs", "--write-info-json",
             // Prefer media already containing sound, then merge video+audio.
@@ -912,7 +923,7 @@ final class VideoModel: ObservableObject {
         var captionError = ""
         session?.begin("Checking source captions")
         do {
-            _ = try run(videoTool, youtubeOptions + [
+            _ = try run(videoTool, youtubeOptions + publicAutomationOptions + [
                 "--no-playlist", "--skip-download", "--no-progress",
                 "--ffmpeg-location", ffmpegDir, "--write-subs", "--write-auto-subs",
                 "--sub-langs", "en.*", "--convert-subs", "srt",
@@ -2533,6 +2544,7 @@ private struct ReelToReelIcon: Shape {
     }
 }
 
+#if !HARVESTER_AUTOMATION
 @main
 @MainActor
 struct HartBeatVideoApp: App {
@@ -2544,3 +2556,4 @@ struct HartBeatVideoApp: App {
         .windowResizability(.contentMinSize)
     }
 }
+#endif
