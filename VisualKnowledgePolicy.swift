@@ -144,3 +144,118 @@ enum VisualPolicy {
         String(format: "%04d", index) + "_" + timecode(time) + "." + format.ext
     }
 }
+
+
+
+// Export diagnostics are observations, never edits to the original evidence.
+struct KnowledgeCueQuality: Codable, Sendable {
+    let file: String
+    var validCues = 0
+    var malformedCues = 0
+    var invalidRanges = 0
+    var outOfOrderStarts = 0
+    var overlappingCues = 0
+    var roundingOverruns = 0
+    var materialOverruns = 0
+    var maximumOverrunSeconds = 0.0
+    var repeatedAdjacentCues = 0
+    var denseCues = 0
+}
+struct KnowledgePostIdentity: Codable, Sendable {
+    let platform: String
+    let id: String
+}
+enum KnowledgeEvidenceQuality {
+    static let roundingTolerance = 0.1
+    static func mediaStatus(hasVideo: Bool, hasAudio: Bool) -> String {
+        switch (hasVideo, hasAudio) {
+        case (true, true): return "VIDEO_AND_AUDIO_SAVED"
+        case (true, false): return "VIDEO_SAVED_NO_AUDIO"
+        case (false, true): return "AUDIO_SAVED"
+        case (false, false): return "PROCESSING_FAILED"
+        }
+    }
+    // Only recognize explicit platform post routes; never resolve shortlinks or
+    // interpret an extractor asset ID as a post ID.
+    static func postIdentity(_ raw: String) -> KnowledgePostIdentity? {
+        guard let url = URLComponents(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+              url.user == nil, url.password == nil, let host = url.host?.lowercased(),
+              url.port == nil else { return nil }
+        let p = url.path.split(separator: "/").map(String.init)
+        let v = url.queryItems?.filter { $0.name == "v" } ?? []
+        func identity(_ platform: String, _ id: String, numeric: Bool = false) -> KnowledgePostIdentity? {
+            let pattern = numeric ? #"^[0-9]{1,32}$"# : #"^[A-Za-z0-9_-]{1,128}$"#
+            guard id.range(of: pattern, options: .regularExpression) != nil else { return nil }
+            return KnowledgePostIdentity(platform: platform, id: id)
+        }
+        switch host {
+        case "youtube.com", "www.youtube.com", "m.youtube.com":
+            if p == ["watch"], v.count == 1, let id = v[0].value { return identity("youtube", id) }
+            if p.count == 2, ["shorts", "live", "embed"].contains(p[0]) { return identity("youtube", p[1]) }
+        case "youtu.be":
+            if p.count == 1 { return identity("youtube", p[0]) }
+        case "tiktok.com", "www.tiktok.com", "m.tiktok.com":
+            if p.count == 3, p[0].hasPrefix("@"), p[1] == "video" { return identity("tiktok", p[2], numeric: true) }
+        case "instagram.com", "www.instagram.com":
+            if p.count == 2, ["reel", "reels", "p", "tv"].contains(p[0]) { return identity("instagram", p[1]) }
+        case "x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com":
+            if p.count >= 3, p[1] == "status" { return identity("x", p[2], numeric: true) }
+            if p.count >= 3, p[0] == "i", p[1] == "status" { return identity("x", p[2], numeric: true) }
+            if p.count >= 4, p[0] == "i", p[1] == "web", p[2] == "status" { return identity("x", p[3], numeric: true) }
+        case "facebook.com", "www.facebook.com", "m.facebook.com":
+            if p.count == 2, p[0] == "reel" { return identity("facebook", p[1], numeric: true) }
+            if p == ["watch"], v.count == 1, let id = v[0].value { return identity("facebook", id, numeric: true) }
+        default: break
+        }
+        return nil
+    }
+    static func analyzeCues(_ raw: String, duration: Double, file: String) -> KnowledgeCueQuality {
+        var result = KnowledgeCueQuality(file: file)
+        let normalized = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let blocks = normalized.replacingOccurrences(of: #"\n[ \t]*\n+"#, with: "\n\n", options: .regularExpression).components(separatedBy: "\n\n")
+        let timing = try! NSRegularExpression(pattern: #"^\s*([0-9]{2,}):([0-9]{2}):([0-9]{2}),([0-9]{3})[ \t]+-->[ \t]+([0-9]{2,}):([0-9]{2}):([0-9]{2}),([0-9]{3})(?:[ \t]+.*)?\s*$"#)
+        var previousStart: Double?
+        var latestEnd: Double?
+        var previousWords: [String] = []
+        for block in blocks where !block.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let lines = block.components(separatedBy: "\n")
+            let timingLines = lines.indices.filter { lines[$0].contains("-->") }
+            guard timingLines.count == 1, let index = timingLines.first,
+                  let match = timing.firstMatch(in: lines[index], range: NSRange(location: 0, length: lines[index].utf16.count)) else {
+                result.malformedCues += 1; previousWords = []; continue
+            }
+            let line = lines[index]
+            func seconds(_ offset: Int) -> Double? {
+                let values = (offset..<(offset + 4)).compactMap { n -> Double? in
+                    guard let range = Range(match.range(at: n), in: line) else { return nil }
+                    return Double(line[range])
+                }
+                guard values.count == 4, values[1] < 60, values[2] < 60 else { return nil }
+                let seconds = values[0] * 3600 + values[1] * 60 + values[2] + values[3] / 1000
+                return seconds.isFinite ? seconds : nil
+            }
+            guard let start = seconds(1), let end = seconds(5), end > start else {
+                result.invalidRanges += 1; previousWords = []; continue
+            }
+            result.validCues += 1
+            if let previousStart, start < previousStart { result.outOfOrderStarts += 1 }
+            if let latestEnd, start < latestEnd { result.overlappingCues += 1 }
+            previousStart = start
+            latestEnd = max(latestEnd ?? end, end)
+            if duration.isFinite, duration > 0, end > duration {
+                let excess = end - duration
+                result.maximumOverrunSeconds = max(result.maximumOverrunSeconds, excess)
+                if excess <= roundingTolerance + 0.000001 { result.roundingOverruns += 1 }
+                else { result.materialOverruns += 1 }
+            }
+            // Review hints only: exact adjacent normalized phrase repetition and
+            // unusually high word rate. Neither establishes recognition error.
+            let body = lines.dropFirst(index + 1).joined(separator: " ")
+            let words = body.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+            if words.count >= 4, words == previousWords { result.repeatedAdjacentCues += 1 }
+            if words.count >= 8, Double(words.count) / (end - start) > 8 { result.denseCues += 1 }
+            previousWords = words
+        }
+        return result
+    }
+}
