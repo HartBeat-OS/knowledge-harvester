@@ -70,7 +70,9 @@ enum VisualKnowledgeTests {
         precondition(VisualCompletionPolicy.batchFolder(root: media, finished: true, packagesSaved: 2, enabled: false) == nil)
         let initial = VisualOptions.saved(in: defaults)
         precondition(initial.mode == .hybrid && initial.sensitivity == .detailed && initial.interval == 5 && initial.format == .jpeg)
-        precondition(initial.recognizeText && initial.timestampTranscript && initial.zip)
+        precondition(initial.recognizeText && initial.timestampTranscript && initial.zip && !initial.fullEvidence)
+        defaults.set(true, forKey: "ivkeFullEvidence")
+        precondition(VisualOptions.saved(in: defaults).fullEvidence)
         defaults.set(VisualMode.smart.rawValue, forKey: "ivkeMode")
         defaults.set(VisualSensitivity.balanced.rawValue, forKey: "ivkeSensitivity")
         defaults.set(false, forKey: "ivkeOCR")
@@ -130,7 +132,16 @@ enum VisualKnowledgeTests {
             let unpacked = root.appendingPathComponent("unpacked-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: false)
             try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", output.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", unpacked.path])
-            precondition(!FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("snapshot-index.json").path))
+            let exportedIndex = try JSONDecoder().decode(KnowledgeSnapshotIndex.self, from: Data(contentsOf: unpacked.appendingPathComponent("snapshot-index.json")))
+            precondition(exportedIndex.formatVersion == 2 && exportedIndex.snapshots.count == index.snapshots.count)
+            let exportManifest = try JSONDecoder().decode(KnowledgeExportManifest.self, from: Data(contentsOf: unpacked.appendingPathComponent("manifest.json")))
+            precondition(exportManifest.profile == "compact" && exportManifest.omissions["source-video"] != nil)
+            precondition(exportManifest.omissions["transcript.md"] != nil)
+            for entry in exportManifest.files {
+                let file = unpacked.appendingPathComponent(entry.path)
+                let digest = try LocalMediaOrigin.digestFile(file)
+                precondition(digest == entry.sha256)
+            }
             precondition(FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("knowledge-package.md").path))
             for frame in index.snapshots { precondition(FileManager.default.fileExists(atPath: unpacked.appendingPathComponent(frame.file).path)) }
             precondition(!FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path))
@@ -146,6 +157,10 @@ enum VisualKnowledgeTests {
             "hashtags.txt": "#Example\n#HermesDesktop\n#AI\n#AItools\n#Herme\n",
             "source-url.txt": "https://www.tiktok.com/@example/video/123\n",
             "media-status.txt": "VIDEO_SAVED\n",
+            "source-id.txt": "123\n",
+            "transcript-status.txt": "TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS\nPrivate diagnostic: /private/fixture\n",
+            "transcript-timestamped.srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
+            "captions (2).srt": "1\n00:00:00,000 --> 00:00:02,000\nAlternative caption.\n",
             "description.txt": "Slide description from the source. #HermesDesktop #AI #AItools",
             "metadata.json": "{\"internal\":true}",
             "captions.srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
@@ -175,10 +190,10 @@ enum VisualKnowledgeTests {
         let exported = root.appendingPathComponent("knowledge-only")
         try FileManager.default.createDirectory(at: exported, withIntermediateDirectories: false)
         try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", output.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", exported.path])
-        let expectedTop = Set(["transcript.md", "transcript-timestamped.md", "description.md", "hashtags.txt", "source-url.txt", "knowledge-package.md", "Snapshots"])
+        let expectedTop = Set(["transcript.md", "transcript-timestamped.md", "transcript-timestamped.srt", "captions.srt", "captions (2).srt", "description.md", "description.txt", "hashtags.txt", "source-url.txt", "source-id.txt", "media-status.txt", "transcript-status.txt", "snapshot-index.json", "manifest.json", "knowledge-package.md", "Snapshots"])
         let top = try FileManager.default.contentsOfDirectory(atPath: exported.path)
         precondition(Set(top) == expectedTop)
-        for name in ["transcript.md", "source-url.txt"] {
+        for name in ["transcript.md", "source-url.txt", "transcript-timestamped.srt", "captions.srt", "captions (2).srt", "source-id.txt", "description.txt"] {
             let bytes = try Data(contentsOf: exported.appendingPathComponent(name))
             precondition(bytes == Data(fixture[name]!.utf8))
         }
@@ -206,6 +221,26 @@ enum VisualKnowledgeTests {
         for name in ["metadata.json", "captions.srt", "description.txt", "snapshot-index.json"] {
             precondition(FileManager.default.fileExists(atPath: output.appendingPathComponent(name).path))
         }
+        let exportedIndex = try JSONDecoder().decode(KnowledgeSnapshotIndex.self, from: Data(contentsOf: exported.appendingPathComponent("snapshot-index.json")))
+        precondition(exportedIndex.snapshots.map(\.file) == expectedImages.map { "Snapshots/" + $0 })
+        let status = try String(contentsOf: exported.appendingPathComponent("transcript-status.txt"), encoding: .utf8)
+        precondition(status.contains("TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS") && !status.contains("/private/"))
+        precondition(!FileManager.default.fileExists(atPath: exported.appendingPathComponent("metadata.json").path))
+        precondition(VisualKnowledgeEngine.sanitizedKnowledgeURL("https://www.youtube.com/watch?v=abc123&token=secret#fragment") == "https://www.youtube.com/watch?v=abc123")
+        precondition(VisualKnowledgeEngine.sanitizedKnowledgeURL("https://user:pass@example.com/video?sig=secret") == "https://example.com/video")
+        let fullOptions = VisualOptions(mode: .fixed, sensitivity: .balanced, interval: 2, format: .jpeg, recognizeText: true, timestampTranscript: false, zip: true, includeMedia: true)
+        let full = try await VisualKnowledgeEngine.extract(video: managed, destination: dest.path, options: fullOptions, whisperModel: nil) { _, _ in }
+        let fullExport = root.appendingPathComponent("full-export")
+        try FileManager.default.createDirectory(at: fullExport, withIntermediateDirectories: false)
+        try VisualKnowledgeEngine.run("/usr/bin/unzip", ["-q", full.appendingPathComponent("AI-Knowledge-Feed-Package.zip").path, "-d", fullExport.path])
+        let fullManifest = try JSONDecoder().decode(KnowledgeExportManifest.self, from: Data(contentsOf: fullExport.appendingPathComponent("manifest.json")))
+        precondition(fullManifest.profile == "complete" && fullManifest.files.contains(where: { $0.path == "source-video.mp4" }) && fullManifest.files.contains(where: { $0.path == "source-audio.mp3" }))
+        let fullVideo = try Data(contentsOf: fullExport.appendingPathComponent("source-video.mp4"))
+        precondition(fullVideo == original)
+        let fullAudio = try Data(contentsOf: fullExport.appendingPathComponent("source-audio.mp3"))
+        precondition(fullAudio == Data(fixture["audio.mp3"]!.utf8))
+        let ocr = try JSONDecoder().decode([KnowledgeOCRRecord].self, from: Data(contentsOf: fullExport.appendingPathComponent("snapshot-ocr.json")))
+        precondition(!ocr.isEmpty && ocr.allSatisfy { $0.file.hasPrefix("Snapshots/") })
         // Manual and automatic extraction share the same reuse policy for legacy plain transcripts.
         let autoItem = dest.appendingPathComponent("AutomaticReuse")
         try FileManager.default.createDirectory(at: autoItem, withIntermediateDirectories: false)
@@ -319,6 +354,6 @@ enum VisualKnowledgeTests {
         }
         let after = try Data(contentsOf: src)
         precondition(original == after)
-        print("Visual Knowledge tests passed (smart/fixed/hybrid, real synthetic video, chronological images, knowledge-only ZIP allowlist, PNG-to-JPEG export, Markdown cues and descriptions, input preservation, fresh coverage defaults and saved preferences, verified opt-in copies outside knowledge ZIP, automatic copy suppression, bounds).")
+        print("Visual Knowledge tests passed (smart/fixed/hybrid, real synthetic video, chronological images, compact/full evidence ZIP allowlist and hashes, PNG-to-JPEG index, raw/Markdown cues and descriptions, sanitized status, OCR, input preservation, fresh coverage defaults and saved preferences, verified opt-in copies outside knowledge ZIP, automatic copy suppression, bounds).")
     }
 }
