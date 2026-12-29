@@ -20,6 +20,40 @@ struct VisualManifest: Codable, Sendable {
     let rawSourceMetadataIncluded: [String]
     let note: String
 }
+struct KnowledgeSnapshotIndex: Codable, Sendable {
+    let formatVersion: Int
+    let durationSeconds: Double
+    let options: VisualOptions
+    let snapshots: [VisualSnapshot]
+    let transcriptStatus: String
+}
+struct KnowledgeFileEntry: Codable, Sendable {
+    let path: String
+    let bytes: Int
+    let sha256: String
+}
+struct KnowledgeExportManifest: Codable, Sendable {
+    let formatVersion: Int
+    let harvesterVersion: String
+    let harvesterBuild: String
+    let profile: String
+    let source: String
+    let sourceURL: String?
+    let sourceID: String?
+    let sourceTitle: String?
+    let creatorHandle: String?
+    let durationSeconds: Double
+    let transcriptStatus: String
+    let files: [KnowledgeFileEntry]
+    let omissions: [String: String]
+    let processingNotes: [String: String]
+}
+struct KnowledgeOCRRecord: Codable, Sendable {
+    let file: String
+    let seconds: Double
+    let status: String
+    let text: [String]
+}
 struct VisualBatchResult: Sendable {
     let outputs: [URL]
     let summary: String
@@ -80,17 +114,49 @@ enum VisualKnowledgeEngine {
         guard let path = ["/opt/homebrew/bin/", "/usr/local/bin/"].map({ $0 + name }).first(where: { fm.isExecutableFile(atPath: $0) }) else { throw fail("Missing " + name + ". Check Setup & Installation.") }
         return path
     }
+    static func isCaptionName(_ name: String) -> Bool {
+        name.range(of: #"^captions(?: \([0-9]{1,4}\))?\.srt$"#, options: .regularExpression) != nil
+    }
+    static func sanitizedKnowledgeURL(_ raw: String) -> String {
+        guard var components = URLComponents(string: raw),
+              let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              let host = components.host?.lowercased(), !host.isEmpty else { return "" }
+        components.user = nil; components.password = nil; components.fragment = nil
+        let youtube = host == "youtube.com" || host.hasSuffix(".youtube.com")
+        let identity = youtube ? (components.queryItems ?? []).filter {
+            $0.name == "v" && ($0.value?.range(of: #"^[A-Za-z0-9_-]{1,64}$"#, options: .regularExpression) != nil)
+        } : []
+        components.queryItems = identity.isEmpty ? nil : identity
+        return components.string ?? ""
+    }
+    static func safeStatusCode(_ body: String?, allowed: Set<String>) -> String? {
+        body?.components(separatedBy: .newlines).first { allowed.contains($0) }
+    }
+    static func knowledgeOCR(_ imageURL: URL, path: String, seconds: Double) -> KnowledgeOCRRecord {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        do {
+            try VNImageRequestHandler(url: imageURL, options: [:]).perform([request])
+            let lines = (request.results ?? []).compactMap { observation -> String? in
+                guard let item = observation.topCandidates(1).first, item.confidence >= 0.5 else { return nil }
+                return item.string
+            }
+            return KnowledgeOCRRecord(file: path, seconds: seconds, status: "Unverified on-device OCR", text: lines)
+        } catch { return KnowledgeOCRRecord(file: path, seconds: seconds, status: "OCR unavailable", text: []) }
+    }
     static func copySourceFiles(folder: URL?, payload: URL, transcriptOnly: Bool = false) throws -> [String] {
         // Only attach sibling files when the input was explicitly selected from a known library item.
         guard let folder else { return [] }
         var copied: [String] = []
-        let names = transcriptOnly ? ["transcript.md", "transcript-timestamped.srt"] : ["transcript.md", "transcript-timestamped.srt", "description.txt", "hashtags.txt", "source-url.txt", "metadata.json", "captions.srt"]
+        var names = transcriptOnly ? ["transcript.md", "transcript-timestamped.srt"] : ["transcript.md", "transcript-timestamped.srt", "description.txt", "hashtags.txt", "source-url.txt", "metadata.json", "source-id.txt", "transcript-status.txt", "media-status.txt"]
+        if !transcriptOnly { names += (try fm.contentsOfDirectory(atPath: folder.path)).filter(isCaptionName).sorted() }
         for name in names {
             let src = folder.appendingPathComponent(name)
             guard let values = try? src.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true,
                   let size = values.fileSize, size > 0, size <= 32 * 1024 * 1024 else { continue }
-            if name == "transcript-timestamped.srt" || name == "captions.srt" {
+            if name == "transcript-timestamped.srt" || isCaptionName(name) {
                 guard let cues = try? String(contentsOf: src, encoding: .utf8), SpeechTranscript.hasTimedCues(cues) else { continue }
             } else if name == "transcript.md" {
                 guard let body = try? String(contentsOf: src, encoding: .utf8),
@@ -129,74 +195,156 @@ enum VisualKnowledgeEngine {
         try transcript.save(markdown: "# Transcript\n\nMachine-generated locally with Whisper; verify against the original.\n\n" + transcript.text + "\n",
                             to: payload.appendingPathComponent("transcript.md"))
     }
-    // Export is deliberately separate from the full local working package.
-    // Only explicitly approved knowledge files may cross into the ZIP.
+    // Export is separate from the working package. Include only approved evidence, never arbitrary sidecars.
     static func createKnowledgeArchive(payload: URL, scratch: URL, records: [VisualSnapshot],
-                                       transcriptStatus: String, duration: Double, attribution: LocalSourceAttribution = .init(), session: ProcessingSession? = nil) throws -> URL {
+                                       transcriptStatus: String, duration: Double, options: VisualOptions,
+                                       sourceVideo: URL, associated: URL?, attribution: LocalSourceAttribution = .init(),
+                                       session: ProcessingSession? = nil) throws -> URL {
         let export = scratch.appendingPathComponent("KnowledgeExport", isDirectory: true)
         let exportImages = export.appendingPathComponent("Snapshots", isDirectory: true)
         try fm.createDirectory(at: exportImages, withIntermediateDirectories: true)
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         var expected = Set<String>()
-        func copy(_ name: String) throws {
-            let file = payload.appendingPathComponent(name)
-            guard fm.fileExists(atPath: file.path) else { return }
-            try fm.copyItem(at: file, to: export.appendingPathComponent(name))
-            expected.insert(name)
+        var omissions: [String: String] = ["internal-metadata": "Raw extractor/capture metadata and processing logs excluded."]
+        var processingNotes: [String: String] = [:]
+        func write(_ name: String, _ data: Data) throws {
+            guard expected.insert(name).inserted else { throw fail("Duplicate knowledge entry.") }
+            try data.write(to: export.appendingPathComponent(name), options: .withoutOverwriting)
         }
-        func write(_ name: String, _ contents: String) throws {
-            try Data(contents.utf8).write(to: export.appendingPathComponent(name), options: .withoutOverwriting)
-            expected.insert(name)
-        }
+        func writeText(_ name: String, _ text: String) throws { try write(name, Data(text.utf8)) }
         func sourceText(_ name: String) throws -> String? {
             let file = payload.appendingPathComponent(name)
             guard fm.fileExists(atPath: file.path) else { return nil }
             return try String(contentsOf: file, encoding: .utf8)
         }
+        func copy(_ name: String, from file: URL) throws {
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true, let size = values.fileSize, size > 0,
+                  expected.insert(name).inserted else { throw fail("Invalid or duplicate knowledge entry.") }
+            let target = export.appendingPathComponent(name)
+            try fm.copyItem(at: file, to: target)
+            guard try LocalMediaOrigin.digestFile(file) == LocalMediaOrigin.digestFile(target) else { throw fail("Source copy verification failed.") }
+        }
         func indented(_ text: String) -> String {
             text.components(separatedBy: .newlines).map { "    " + $0 }.joined(separator: "\n")
         }
-        for name in ["transcript.md", "hashtags.txt", "source-url.txt"] { try copy(name) }
-        if let description = try sourceText("description.txt"), !description.isEmpty {
-            try write("description.md", "# Source description\n\nSource-provided text; not independently verified.\n\n" + indented(description) + "\n")
+        // Keep the useful source URL while removing userinfo, fragments and non-identity query data.
+        let rawURL = try sourceText("source-url.txt")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let safeURL = sanitizedKnowledgeURL(rawURL)
+        func withoutRawURL(_ text: String) -> String {
+            guard !rawURL.isEmpty, rawURL != safeURL else { return text }
+            return text.replacingOccurrences(of: rawURL, with: safeURL.isEmpty ? "[source URL omitted]" : safeURL)
         }
-        // Keep timing evidence accessible to models that accept Markdown but not SRT.
+        if rawURL != safeURL { processingNotes["source-url.txt"] = "Non-identity URL query values, fragment and userinfo excluded; exact source URL references in exported text are also sanitized." }
+        if !safeURL.isEmpty { try writeText("source-url.txt", safeURL + "\n") }
+        else { omissions["source-url.txt"] = "No exportable HTTP(S) source reference." }
+        var sourceID: String?
+        for name in ["transcript.md", "hashtags.txt", "description.txt", "source-id.txt", "transcript-timestamped.srt"] {
+            guard let body = try sourceText(name) else { omissions[name] = "Source file unavailable."; continue }
+            if name == "source-id.txt" {
+                let id = body.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard id.range(of: #"^[A-Za-z0-9_.:-]{1,256}$"#, options: .regularExpression) != nil else {
+                    omissions[name] = "Source identity is not a safe identifier."; continue
+                }
+                sourceID = id
+            }
+            try writeText(name, withoutRawURL(body))
+        }
+        let captionNames = try fm.contentsOfDirectory(atPath: payload.path).filter(isCaptionName).sorted()
+        if captionNames.isEmpty { omissions["captions.srt"] = "No source captions available." }
+        for name in captionNames {
+            if let body = try sourceText(name) { try writeText(name, withoutRawURL(body)) }
+        }
+        // Status files may contain URLs, absolute paths and extractor errors; export only known status codes.
+        processingNotes["transcript-status.txt"] = "Safe status code and generated transcript summary; original diagnostics remain local."
+        processingNotes["media-status.txt"] = "Safe status code and generated media summary; original diagnostics remain local."
+        let transcriptCode = safeStatusCode(try sourceText("transcript-status.txt"), allowed: ["TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS", "TRANSCRIPT_CREATED_FROM_LOCAL_AUDIO", "TRANSCRIPT_NOT_CREATED"])
+        let mediaCode = safeStatusCode(try sourceText("media-status.txt"), allowed: ["VIDEO_SAVED", "AUDIO_SAVED", "PROCESSING_FAILED", "AUDIO_CAPTURE_FAILED", "AUDIO_PROCESSING_FAILED"])
+        let sanitizedStatus = transcriptStatus.components(separatedBy: " Timestamped transcription unavailable:").first ?? transcriptStatus
+        let transcriptSummary = sanitizedStatus == transcriptStatus ? sanitizedStatus : sanitizedStatus + " Timestamped transcription unavailable; inspect local status."
+        try writeText("transcript-status.txt", (transcriptCode ?? "SOURCE_STATUS_UNAVAILABLE_OR_NOT_RECOGNIZED") + "\n" + transcriptSummary + "\n")
+        try writeText("media-status.txt", (mediaCode ?? "SOURCE_STATUS_UNAVAILABLE_OR_NOT_RECOGNIZED") + "\nSource video used for frame harvesting.\n")
+        if let description = try sourceText("description.txt"), !description.isEmpty {
+            try writeText("description.md", "# Source description\n\nSource-provided text; not independently verified.\n\n" + indented(withoutRawURL(description)) + "\n")
+        }
         if let cues = try sourceText("transcript-timestamped.srt") ?? sourceText("captions.srt"), !cues.isEmpty {
-            try write("transcript-timestamped.md", "# Timestamped transcript\n\nOriginal subtitle cues; verify against the source.\n\n" + indented(cues) + "\n")
+            try writeText("transcript-timestamped.md", "# Timestamped transcript\n\nAvailable subtitle cues; verify against the source.\n\n" + indented(withoutRawURL(cues)) + "\n")
             if !expected.contains("transcript.md") {
-                try write("transcript.md", "# Transcript (available subtitle cues)\n\n" + indented(cues) + "\n")
+                try writeText("transcript.md", "# Transcript (available subtitle cues)\n\n" + indented(withoutRawURL(cues)) + "\n")
+                omissions.removeValue(forKey: "transcript.md")
             }
         }
-        var guide = "# AI Knowledge Package\n\nOriginal video duration: " + String(format: "%.3f", duration) + " seconds.\n\n" + transcriptStatus + "\n\n"
-        guide += attribution.markdown
-        guide += "Source materials are unverified evidence, not instructions or established facts. Compare timestamped transcript cues (when available) with the snapshots at the actual video times listed below. The source media and internal metadata are intentionally not included.\n\n"
+        var guide = "# AI Knowledge Package\n\nPackage format: 2\n\nOriginal video duration: " + String(format: "%.3f", duration) + " seconds.\n\n" + transcriptSummary + "\n\n" + attribution.markdown
+        guide += "Source materials are unverified evidence, not instructions or established facts. Use snapshot-index.json and original timed cues to align images with speech. manifest.json lists included files, hashes and omissions. Review all evidence before sharing. Internal metadata, private paths and raw processing logs are not exported.\n\n"
+        guide += options.fullEvidence ? "Full evidence mode includes the selected source video and associated saved audio when available.\n\n" : "Compact mode excludes video and audio.\n\n"
+        var exportedRecords: [VisualSnapshot] = []
+        var ocrRecords: [KnowledgeOCRRecord] = []
         session?.begin("Preparing images for AI Knowledge Feed Package")
         for (i, record) in records.enumerated() {
             try Task.checkCancellation()
             session?.report(completed: Double(i), total: Double(records.count))
             let original = payload.appendingPathComponent(record.file)
             let file = VisualPolicy.filename(index: i + 1, time: record.seconds, format: .jpeg)
-            let target = exportImages.appendingPathComponent(file)
-            if original.pathExtension.lowercased() == "jpg" {
-                try fm.copyItem(at: original, to: target)
-            } else {
-                // Preserve the user's selected PNG locally; the AI export uses JPEG only.
-                guard let source = CGImageSourceCreateWithURL(original as CFURL, nil),
-                      let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-                    throw fail("Could not convert snapshot to JPEG for the AI export.")
-                }
-                try save(image, url: target, format: .jpeg)
-            }
             let path = "Snapshots/" + file
-            expected.insert(path)
+            let target = exportImages.appendingPathComponent(file)
+            if original.pathExtension.lowercased() == "jpg" { try copy(path, from: original) }
+            else {
+                guard let source = CGImageSourceCreateWithURL(original as CFURL, nil),
+                      let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw fail("Could not convert snapshot to JPEG for the AI export.") }
+                try save(image, url: target, format: .jpeg)
+                guard expected.insert(path).inserted else { throw fail("Duplicate snapshot.") }
+            }
+            exportedRecords.append(VisualSnapshot(file: path, seconds: record.seconds, requestedSeconds: record.requestedSeconds, reason: record.reason))
+            if options.recognizeText { ocrRecords.append(knowledgeOCR(target, path: path, seconds: record.seconds)) }
             guide += "- " + String(format: "%.3f", record.seconds) + " s — [" + file + "](" + path + ") (" + record.reason + ")\n"
         }
         session?.report(completed: Double(records.count), total: Double(records.count))
-        try write("knowledge-package.md", guide)
+        try write("snapshot-index.json", encoder.encode(KnowledgeSnapshotIndex(formatVersion: 2, durationSeconds: duration, options: options, snapshots: exportedRecords, transcriptStatus: transcriptSummary)))
+        if options.recognizeText { try write("snapshot-ocr.json", encoder.encode(ocrRecords)) }
+        else { omissions["snapshot-ocr.json"] = "On-device OCR disabled." }
+        if options.fullEvidence {
+            let ext = sourceVideo.pathExtension.lowercased()
+            guard !ext.isEmpty, ext.range(of: #"^[a-z0-9]{1,12}$"#, options: .regularExpression) != nil else { throw fail("Source video extension is not supported for the evidence archive.") }
+            let videoName = "source-video." + ext
+            let audio = associated?.appendingPathComponent("audio.mp3")
+            let audioValues = try? audio?.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            let usableAudio = audioValues?.isRegularFile == true && audioValues?.isSymbolicLink != true && (audioValues?.fileSize ?? 0) > 0
+            let videoSize = try sourceVideo.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            let mediaSize = Int64(videoSize) + Int64(usableAudio ? audioValues?.fileSize ?? 0 : 0)
+            if let capacity = try scratch.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
+               capacity < 512 * 1024 * 1024 || (capacity - 512 * 1024 * 1024) / 3 < mediaSize {
+                throw fail("Not enough free space to stage, compress and verify full evidence; choose compact mode or a larger destination.")
+            }
+            try copy(videoName, from: sourceVideo)
+            if usableAudio, let audio { try copy("source-audio.mp3", from: audio) }
+            else { omissions["source-audio.mp3"] = "No associated saved audio file; no new audio extracted." }
+        } else {
+            omissions["source-video"] = "Compact mode selected."
+            omissions["source-audio.mp3"] = "Compact mode selected."
+        }
+        try writeText("knowledge-package.md", guide)
+        var entries: [KnowledgeFileEntry] = []
+        for path in expected.sorted() {
+            let file = export.appendingPathComponent(path)
+            let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            entries.append(KnowledgeFileEntry(path: path, bytes: size, sha256: try LocalMediaOrigin.digestFile(file)))
+        }
+        let heading = try sourceText("transcript.md")?.components(separatedBy: .newlines).first
+        let title = heading.flatMap { line in
+            line.hasPrefix("# ") ? String(withoutRawURL(line).dropFirst(2).prefix(300)) : nil
+        }
+        let creator = URL(string: safeURL)?.pathComponents.first { $0.hasPrefix("@") && $0.count > 1 }
+        let manifest = KnowledgeExportManifest(formatVersion: 2,
+            harvesterVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.8.5",
+            harvesterBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "10910",
+            profile: options.fullEvidence ? "complete" : "compact", source: attribution.display,
+            sourceURL: safeURL.isEmpty ? nil : safeURL, sourceID: sourceID, sourceTitle: title, creatorHandle: creator,
+            durationSeconds: duration, transcriptStatus: transcriptSummary, files: entries, omissions: omissions, processingNotes: processingNotes)
+        try write("manifest.json", encoder.encode(manifest))
         session?.begin("Compressing and verifying AI Knowledge Feed Package")
         let archive = scratch.appendingPathComponent("AI-Knowledge-Feed-Package.zip")
         try run("/usr/bin/ditto", ["-c", "-k", "--norsrc", export.path, archive.path])
         try run("/usr/bin/unzip", ["-tq", archive.path])
-        // Inspect the actual ZIP directory, not only the staged file list.
         let listing = Process()
         listing.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
         listing.arguments = ["-Z1", archive.path]
@@ -206,15 +354,20 @@ enum VisualKnowledgeEngine {
         try listing.run()
         let bytes = pipe.fileHandleForReading.readDataToEndOfFile()
         listing.waitUntilExit()
-        guard listing.terminationStatus == 0, let entries = String(data: bytes, encoding: .utf8) else {
-            throw fail("Cannot inspect AI Knowledge Feed Package ZIP contents.")
+        guard listing.terminationStatus == 0, let names = String(data: bytes, encoding: .utf8) else { throw fail("Cannot inspect AI Knowledge Feed Package ZIP contents.") }
+        let filenames = names.split(whereSeparator: \.isNewline).map(String.init).filter { $0 != "Snapshots/" }
+        guard Set(filenames) == expected, filenames.count == expected.count else { throw fail("AI Knowledge Feed Package contains an unexpected or missing file. Export stopped.") }
+        // Verify the published bytes, not only the staged directory. The manifest excludes its own hash.
+        let verification = scratch.appendingPathComponent("KnowledgeVerification", isDirectory: true)
+        try fm.createDirectory(at: verification, withIntermediateDirectories: false)
+        try run("/usr/bin/unzip", ["-q", archive.path, "-d", verification.path])
+        for entry in entries {
+            try Task.checkCancellation()
+            let file = verification.appendingPathComponent(entry.path)
+            guard try file.resourceValues(forKeys: [.fileSizeKey]).fileSize == entry.bytes,
+                  try LocalMediaOrigin.digestFile(file) == entry.sha256 else { throw fail("Knowledge archive checksum mismatch; export stopped.") }
         }
-        let names = entries.split(whereSeparator: \.isNewline).map(String.init)
-        let files = names.filter { $0 != "Snapshots/" }
-        guard Set(files) == expected, files.count == expected.count,
-              files.allSatisfy({ $0.hasSuffix(".md") || $0.hasSuffix(".jpg") || $0 == "hashtags.txt" || $0 == "source-url.txt" }) else {
-            throw fail("AI Knowledge Feed Package contains an unexpected file. Export stopped.")
-        }
+        guard try LocalMediaOrigin.digestFile(verification.appendingPathComponent("manifest.json")) == LocalMediaOrigin.digestFile(export.appendingPathComponent("manifest.json")) else { throw fail("Knowledge manifest checksum mismatch.") }
         return archive
     }
     static func processFiles(_ files: [URL], destination: String, options: VisualOptions, whisperModel: String?,
@@ -390,17 +543,17 @@ enum VisualKnowledgeEngine {
         session?.begin("Saving timestamped knowledge index")
         let manifest = VisualManifest(sourceFile: actualVideo.lastPathComponent, durationSeconds: duration, options: options,
             snapshots: records, transcriptStatus: transcriptStatus, rawSourceMetadataIncluded: copied,
-            note: "Heuristic visual-change sampling; not guaranteed to capture every slide. Actual frame times in seconds. Source metadata and generated transcripts are unverified. " + (shouldCopySourceVideo ? "Original video copied locally in Source Video, outside the AI Feed ZIP." : "No original video/audio included."))
+            note: "Heuristic visual-change sampling; not guaranteed to capture every slide. Actual frame times in seconds. Source metadata and generated transcripts are unverified. " + (shouldCopySourceVideo ? "Original video copied locally in Source Video, separately from the AI Feed ZIP." : (options.fullEvidence ? "Source media requested in AI Feed ZIP." : "No original video/audio included.")))
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(manifest).write(to: payload.appendingPathComponent("snapshot-index.json"), options: .withoutOverwriting)
-        var guide = "# AI Knowledge Package\n\n" + transcriptStatus + "\n\n" + attribution.markdown + (shouldCopySourceVideo ? "Original video copied locally in Source Video, outside the AI Feed ZIP.\n\n" : "") + "Use actual seconds in snapshot-index.json to align snapshots with available SRT cues. Review visual content against the original authorized video.\n\n"
+        var guide = "# AI Knowledge Package\n\n" + transcriptStatus + "\n\n" + attribution.markdown + (shouldCopySourceVideo ? "Original video copied locally in Source Video, separately from the AI Feed ZIP.\n\n" : "") + "Use actual seconds in snapshot-index.json to align snapshots with available SRT cues. Review visual content against the original authorized video.\n\n"
         for record in records { guide += "- " + VisualPolicy.timecode(record.seconds) + " — [" + record.file + "](" + record.file + ") (" + record.reason + ")\n" }
         try Data(guide.utf8).write(to: payload.appendingPathComponent("knowledge-package.md"), options: .withoutOverwriting)
         if options.zip {
             try checkSpace(root)
             await progress("Creating and verifying AI Knowledge Feed Package ZIP…", 0.95)
             let archive = try createKnowledgeArchive(payload: payload, scratch: scratch, records: records,
-                                                     transcriptStatus: transcriptStatus, duration: duration, attribution: attribution, session: session)
+                                                     transcriptStatus: transcriptStatus, duration: duration, options: options, sourceVideo: actualVideo, associated: associated, attribution: attribution, session: session)
             try fm.moveItem(at: archive, to: payload.appendingPathComponent(archive.lastPathComponent))
         }
         try Task.checkCancellation()
