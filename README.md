@@ -12,7 +12,7 @@ A free knowledge-capture tool for developers, researchers, content creators and 
 
 **Stable release: v1.8.4 · build 10909 · Apple Silicon · source edition**
 
-**Maintenance candidate (this branch): v1.8.5 RC1 · build 10910.** Expanded evidence ZIP with original cues and source context, export-specific snapshot index, optional OCR, manifest hashes, and explicit full-media mode. This candidate is not a stable release; use the candidate test instructions.
+**Maintenance candidate (this branch): v1.8.5 RC2 · build 10911.** Expanded evidence ZIP with original cues and source context, export-specific snapshot index, optional OCR, manifest hashes, and explicit full-media mode. RC2 adds explicit media status, per-file cue diagnostics, exact raw caption alias mapping, distinct platform and extractor IDs, and speech review hints. This candidate is not a stable release; use the candidate test instructions.
 
 For developers and technical users, use the [source release](https://github.com/HartBeat-OS/knowledge-harvester/releases/tag/v1.8.4) and [setup guide](INSTALL_MAC.md). A compiled build for future signing is prepared separately through native CI; a Developer ID-signed and notarized consumer download is not yet available. All application features remain free.
 
