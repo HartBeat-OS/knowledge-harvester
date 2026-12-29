@@ -66,7 +66,10 @@ echo 'How It Works route, pinned stage timer and all long-processing workflow so
 grep -Fq 'One ZIP. All your harvested frames.' ProcessingProgressView.swift
 grep -Fq 'every saved video frame is included' ProcessingProgressView.swift
 grep -Fq 'Upload the ZIP if your AI supports it' ProcessingProgressView.swift
-grep -Fq 'Original video and audio, raw SRT subtitles and internal JSON are excluded' ProcessingProgressView.swift
+grep -Fq 'original SRT captions and timed cues' ProcessingProgressView.swift
+grep -Fq 'Compact ZIP excludes video and audio' ProcessingProgressView.swift
+grep -Fq 'Complete Knowledge Package optionally includes the selected original video and available associated audio' ProcessingProgressView.swift
+grep -Fq 'Raw internal metadata is excluded' ProcessingProgressView.swift
 
 grep -Fq 'onVideoReady(saved.appendingPathComponent("video.mp4"), destination, session)' main.swift
 grep -Fq 'onVideoReady(job.folder.appendingPathComponent("video.mp4"), destination, session)' main.swift
@@ -115,7 +118,8 @@ echo 'Step 3 completion preference and dedicated Finder routing checks passed.'
 
 # New archive filename and matching UI/help; no legacy archive filename is used by the engine.
 grep -Fq 'scratch.appendingPathComponent("AI-Knowledge-Feed-Package.zip")' VisualKnowledgeEngine.swift
-grep -Fq 'Toggle("Create AI Knowledge Feed Package ZIP (Markdown + JPEG)"' VisualKnowledgeView.swift
+grep -Fq 'Toggle("Create AI Knowledge Feed Package ZIP"' VisualKnowledgeView.swift
+grep -Fq 'Toggle("Complete Knowledge Package — include source video and available audio"' VisualKnowledgeView.swift
 grep -Fq 'AI-Knowledge-Feed-Package.zip' ProcessingProgressView.swift
 grep -Fq 'AI-Knowledge-Feed-Package.zip' USER_GUIDE.md
 grep -Fq 'AI-Knowledge-Feed-Package.zip' README.md
