@@ -1,6 +1,6 @@
 # HartBeat OS Knowledge Harvester — macOS setup and installation
 
-Version-matched setup for **v1.8.4 (build 10909)**, the Apple Silicon macOS stable source edition. The compiled signing input is built and verified separately by native CI; no Developer ID-signed/notarized end-user download is available yet. Use the source route below for current installation.
+Version-matched setup for **v1.8.5 RC1 (build 10910)**, the Apple Silicon macOS test candidate. The prior stable source edition remains v1.8.4. The compiled signing input is built and verified separately by native CI; no Developer ID-signed/notarized end-user download is available yet. Use the source route below for current installation.
 
 ## Requirements
 
@@ -28,13 +28,13 @@ brew upgrade yt-dlp ffmpeg deno whisper-cpp
 
 Omit packages that you have not installed or do not use. Platform changes can break URL downloading even with updated tools. YouTube extraction may retrieve JavaScript components from npm through yt-dlp. Homebrew and other upstream services have their own terms and licenses.
 
-## Build and install from the source release
+## Build and install the maintenance test candidate
 
 1. Install the prerequisites above if needed. Quit any previous version of the app with Command-Q.
-2. Open Terminal and create a fresh checkout from the stable tag v1.8.4:
+2. Open Terminal and create a fresh checkout from the maintainer-provided exact RC1 commit:
 
 ```bash
-BASE="$HOME/Developer/HartBeatOS/HartBeatOS-KnowledgeHarvester-v1.8.4"
+BASE="$HOME/Developer/HartBeatOS/HartBeatOS-KnowledgeHarvester-v1.8.5-RC1"
 RELEASE_DIR="$BASE"
 n=2
 while [ -e "$RELEASE_DIR" ] || [ -L "$RELEASE_DIR" ]; do
@@ -42,12 +42,12 @@ while [ -e "$RELEASE_DIR" ] || [ -L "$RELEASE_DIR" ]; do
     n=$((n+1))
 done
 mkdir -p "$HOME/Developer/HartBeatOS" && mkdir "$RELEASE_DIR" && \
-git clone --branch v1.8.4 --single-branch \
+git clone --branch fix/expanded-knowledge-feed-v185-rc1 --single-branch \
   https://github.com/HartBeat-OS/knowledge-harvester.git "$RELEASE_DIR" && \
 cd "$RELEASE_DIR" && git rev-parse HEAD
 ```
 
-3. Stay in the newly cloned folder (if you open a new Terminal, return to that folder with cd). A “not a git repository” error means you are in the wrong directory. Verify the displayed commit against the [v1.8.4 release](https://github.com/HartBeat-OS/knowledge-harvester/releases/tag/v1.8.4). Review the scripts, then run:
+3. Stay in the newly cloned folder (if you open a new Terminal, return to that folder with cd). A “not a git repository” error means you are in the wrong directory. Verify the displayed commit against the exact RC1 commit supplied by the maintainer. Review the scripts, then run:
 
 ```bash
 bash build-mac.sh && bash install-mac.sh --install
@@ -67,7 +67,7 @@ APP="/Applications/HartBeat OS Knowledge Harvester.app"
 open "$APP"
 ```
 
-Expected: version 1.8.4, build 10909, with no release-candidate marker, under the Knowledge Harvester name. This includes upgrade from the accepted RC9 build 10909 and reinstall of the same stable build. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
+Expected: version 1.8.5, build 10910, with release-candidate marker RC1, under the Knowledge Harvester name. This includes upgrade from the accepted v1.8.4 build 10909 and reinstall of RC1. The installer backs up supported previous app copies instead of leaving competing Dock entries. The same bundle identifier and settings keys are retained; recording access may require renewed consent because the locally signed binary changed. If the Dock opens an older copy, remove that shortcut and pin the currently running canonical app. Locally built applications are not notarized; do not bypass Gatekeeper or disable platform security.
 
 ## macOS recording permissions
 
