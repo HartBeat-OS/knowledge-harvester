@@ -47,6 +47,54 @@ enum VisualKnowledgeTests {
         guard writer.status == .completed else { throw writer.error ?? VisualKnowledgeEngine.fail("Fixture finalize failed.") }
     }
     static func main() async throws {
+        precondition(KnowledgeEvidenceQuality.mediaStatus(hasVideo: true, hasAudio: true) == "VIDEO_AND_AUDIO_SAVED")
+        precondition(KnowledgeEvidenceQuality.mediaStatus(hasVideo: true, hasAudio: false) == "VIDEO_SAVED_NO_AUDIO")
+        precondition(KnowledgeEvidenceQuality.mediaStatus(hasVideo: false, hasAudio: true) == "AUDIO_SAVED")
+        precondition(KnowledgeEvidenceQuality.mediaStatus(hasVideo: false, hasAudio: false) == "PROCESSING_FAILED")
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://x.com/user/status/123456/video/1?token=discard")?.id == "123456")
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://www.facebook.com/watch?v=456&ref=discard")?.id == "456")
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://youtu.be/abc123")?.platform == "youtube")
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://www.instagram.com/reel/ABC_123/")?.id == "ABC_123")
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://vm.tiktok.com/ABC/") == nil)
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://x.com.evil.example/user/status/123") == nil)
+        precondition(KnowledgeEvidenceQuality.postIdentity("https://user:pass@x.com/user/status/123") == nil)
+        let cues = """
+        1
+        00:00:00,000 --> 00:00:01,000
+        This is a repeated phrase.
+
+        2
+        00:00:00,500 --> 00:00:01,500
+        This is a repeated phrase.
+
+        3
+        00:00:00,400 --> 00:00:00,600
+        one two three four five six seven eight nine
+
+        4
+        00:00:05,000 --> 00:00:06,025
+        Small rounding overrun.
+
+        5
+        00:00:05,500 --> 00:00:07,600
+        Material timing overrun.
+
+        6
+        00:00:03,000 --> 00:00:02,000
+        Invalid range.
+
+        7
+        bad --> timestamp
+        Malformed timing.
+        """
+        let quality = KnowledgeEvidenceQuality.analyzeCues(cues, duration: 6, file: "fixture.srt")
+        precondition(quality.validCues == 5 && quality.invalidRanges == 1 && quality.malformedCues == 1)
+        precondition(quality.roundingOverruns == 1 && quality.materialOverruns == 1)
+        precondition(abs(quality.maximumOverrunSeconds - 1.6) < 0.001)
+        precondition(quality.outOfOrderStarts == 1 && quality.overlappingCues == 3)
+        precondition(quality.repeatedAdjacentCues == 1 && quality.denseCues == 1)
+        precondition(KnowledgeEvidenceQuality.analyzeCues("", duration: 6, file: "empty.srt").validCues == 0)
+        print("Knowledge evidence quality policy tests passed (media status, post identity, timing, speech review).")
         let suite = "com.hartbeatos.visual-tests." + UUID().uuidString
         guard let defaults = UserDefaults(suiteName: suite) else { fatalError("Cannot create fixture preferences") }
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -157,10 +205,11 @@ enum VisualKnowledgeTests {
             "hashtags.txt": "#Example\n#HermesDesktop\n#AI\n#AItools\n#Herme\n",
             "source-url.txt": "https://www.tiktok.com/@example/video/123\n",
             "media-status.txt": "VIDEO_SAVED\n",
-            "source-id.txt": "123\n",
+            "source-id.txt": "extractor-456\n",
             "transcript-status.txt": "TRANSCRIPT_CREATED_FROM_SOURCE_CAPTIONS\nPrivate diagnostic: /private/fixture\n",
             "transcript-timestamped.srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
             "captions (2).srt": "1\n00:00:00,000 --> 00:00:02,000\nAlternative caption.\n",
+            "captions (3).srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
             "description.txt": "Slide description from the source. #HermesDesktop #AI #AItools",
             "metadata.json": "{\"internal\":true}",
             "captions.srt": "1\n00:00:00,000 --> 00:00:02,000\nAuthentic fixture cue.\n",
@@ -193,6 +242,14 @@ enum VisualKnowledgeTests {
         let expectedTop = Set(["transcript.md", "transcript-timestamped.md", "transcript-timestamped.srt", "captions.srt", "captions (2).srt", "description.md", "description.txt", "hashtags.txt", "source-url.txt", "source-id.txt", "media-status.txt", "transcript-status.txt", "snapshot-index.json", "manifest.json", "knowledge-package.md", "Snapshots"])
         let top = try FileManager.default.contentsOfDirectory(atPath: exported.path)
         precondition(Set(top) == expectedTop)
+        let qualityManifest = try JSONDecoder().decode(KnowledgeExportManifest.self, from: Data(contentsOf: exported.appendingPathComponent("manifest.json")))
+        precondition(qualityManifest.captionAliases?["captions (3).srt"] == "captions.srt")
+        precondition(qualityManifest.omissions["captions (3).srt"] != nil)
+        precondition(qualityManifest.platformPostID == "123" && qualityManifest.platform == "tiktok")
+        precondition(qualityManifest.sourceID == "extractor-456" && qualityManifest.extractorMediaID == "extractor-456")
+        precondition(qualityManifest.cueQuality?.count == 3)
+        let originalAlias = try Data(contentsOf: item.appendingPathComponent("captions (3).srt"))
+        precondition(originalAlias == Data(fixture["captions (3).srt"]!.utf8))
         for name in ["transcript.md", "source-url.txt", "transcript-timestamped.srt", "captions.srt", "captions (2).srt", "source-id.txt", "description.txt"] {
             let bytes = try Data(contentsOf: exported.appendingPathComponent(name))
             precondition(bytes == Data(fixture[name]!.utf8))
