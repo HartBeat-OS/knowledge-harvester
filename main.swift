@@ -2529,6 +2529,7 @@ private struct ReelToReelIcon: Shape {
     }
 }
 
+#if !HARVESTER_AUTOMATION
 @main
 @MainActor
 struct HartBeatVideoApp: App {
@@ -2540,3 +2541,4 @@ struct HartBeatVideoApp: App {
         .windowResizability(.contentMinSize)
     }
 }
+#endif
