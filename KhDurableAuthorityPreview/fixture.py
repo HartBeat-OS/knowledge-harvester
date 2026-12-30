@@ -4,7 +4,9 @@ Only fixed synthetic bytes and simulated dependency evidence are accepted.
 The trusted fixture caller owns the private parent, anchor, lock and ephemeral
 HMAC key; no real authority, worker process, media parser, network, or native
 dependency attestation is implemented here. A same-UID authority compromise or
-joint rollback of ledger and anchor is outside this fixture's threat model.
+joint rollback of ledger and anchor across new authority instances/restarts
+remains outside this fixture's threat model. A live instance remembers the
+highest observed sequence and digest; this is not an independent durable anchor.
 """
 import contextlib
 import dataclasses
@@ -26,9 +28,10 @@ MAX_RECEIPT = 8192
 MAX_JOBS = 32
 MAX_INPUT = 1024
 MAX_TTL = 120
+MAX_JSON_DEPTH = 16
 FIXTURE = b"HartBeat OS synthetic offline handoff bytes v1\n"
 SCOPE = "offline_synthetic_authority_v1"
-BUILD = "rc2-standalone-fixture-model"
+BUILD = "rc2-standalone-fixture-model-phase4a"
 DEPENDENCIES = {
     "processor.synthetic": b"synthetic processor identity v1",
     "verifier.synthetic": b"synthetic verifier identity v1",
@@ -40,15 +43,12 @@ GRANT_FIELDS = {"version", "scope", "audience", "job_id", "nonce", "fixture_sha2
                 "size_bytes", "policy_sha256", "issued_at", "expires_at"}
 RECORD_FIELDS = {"job_id", "nonce", "grant_sha256", "fixture_sha256", "size_bytes",
                  "policy_sha256", "state", "receipt_sha256"}
-FAULTS = {"", "after_reserve", "after_handoff", "before_anchor", "before_final_anchor"}
+ARTIFACT_CAPS = {"handoff.json": MAX_RECEIPT, "media.synthetic": MAX_INPUT,
+                 "result.synthetic": MAX_INPUT, "receipt.json": MAX_RECEIPT}
 
 
 class Denied(Exception):
     """Only bounded, fixed reason codes are emitted."""
-
-
-class Interrupted(Exception):
-    """Explicit test-only interruption; never a successful result."""
 
 
 def require(ok, reason):
@@ -76,7 +76,27 @@ def pairs(items):
 def decode(raw, cap):
     require(type(raw) is bytes and 0 < len(raw) <= cap, "record_size_denied")
     try:
-        value = json.loads(raw.decode("ascii"), object_pairs_hook=pairs,
+        text = raw.decode("ascii")
+        # Bound syntactic nesting before invoking the platform JSON parser;
+        # quoted brackets and escaped quotes do not count as structure.
+        depth, quoted, escaped = 0, False, False
+        for ch in text:
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif ch == chr(92):
+                    escaped = True
+                elif ch == '"':
+                    quoted = False
+            elif ch == '"':
+                quoted = True
+            elif ch in "[{":
+                depth += 1
+                require(depth <= MAX_JSON_DEPTH, "record_depth_denied")
+            elif ch in "]}":
+                depth -= 1
+                require(depth >= 0, "record_invalid")
+        value = json.loads(text, object_pairs_hook=pairs,
                            parse_constant=lambda _: require(False, "nonfinite"))
         require(type(value) is dict and canonical(value) == raw, "noncanonical")
         return value
@@ -144,11 +164,29 @@ def childdir(parent, name, mode=0o700):
 
 def mkdir(parent, name):
     os.mkdir(name, 0o700, dir_fd=parent)
-    # Parent is a trusted private directory; create under normal POSIX umask.
+    # Do not broaden permissions on an existing or unexpected entry.
     with childdir(parent, name) as fd:
-        os.fchmod(fd, 0o700)
         os.fsync(fd)
     os.fsync(parent)
+
+
+def check_directory_creation_mode(parent):
+    """No process-global umask mutation or job staging before reservation.
+
+    Probe only a fresh empty directory in the trusted private, locked root.
+    A leftover probe after interruption fails the normal exact-tree check.
+    The fixture caller must keep its process umask stable during admission.
+    """
+    probe = ".directory-mode-probe"
+    os.mkdir(probe, 0o700, dir_fd=parent)
+    try:
+        st = os.stat(probe, dir_fd=parent, follow_symlinks=False)
+        require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid()
+                and stat.S_IMODE(st.st_mode) == 0o700,
+                "directory_creation_mode_denied")
+    finally:
+        os.rmdir(probe, dir_fd=parent)
+        os.fsync(parent)
 
 
 def names(fd, cap):
@@ -218,35 +256,31 @@ class FixtureTrust:
     policy_sha256: str
 
 
-def authenticate(trust, raw, signature, now):
-    grant = decode(raw, MAX_GRANT)
-    require(set(grant) == GRANT_FIELDS and type(grant["version"]) is int
-            and grant["version"] == 1 and grant["scope"] == SCOPE
-            and grant["audience"] == trust.audience
-            and uid(grant["job_id"]) and uid(grant["nonce"]), "scope_denied")
-    require(type(signature) is bytes and len(signature) == 32
-            and hmac.compare_digest(signature, hmac.digest(trust.key, raw, "sha256")),
-            "fixture_authentication_denied")
+def check_expiry(grant, now):
     require(type(now) is int and type(grant["issued_at"]) is int
             and type(grant["expires_at"]) is int
             and 0 <= grant["issued_at"] <= now < grant["expires_at"]
             and 0 < grant["expires_at"] - grant["issued_at"] <= MAX_TTL,
             "expiry_denied")
+
+
+def authenticate(trust, raw, signature, now):
+    # HMAC is symmetric: this synthetic verifier can also sign. No real
+    # issuer/verifier separation or operator key custody is established.
+    require(type(raw) is bytes and 0 < len(raw) <= MAX_GRANT, "record_size_denied")
+    require(type(signature) is bytes and len(signature) == 32
+            and hmac.compare_digest(signature, hmac.digest(trust.key, raw, "sha256")),
+            "fixture_authentication_denied")
+    grant = decode(raw, MAX_GRANT)
+    require(set(grant) == GRANT_FIELDS and type(grant["version"]) is int
+            and grant["version"] == 1 and grant["scope"] == SCOPE
+            and grant["audience"] == trust.audience
+            and uid(grant["job_id"]) and uid(grant["nonce"]), "scope_denied")
+    check_expiry(grant, now)
     require(grant["fixture_sha256"] == digest(FIXTURE)
             and type(grant["size_bytes"]) is int and grant["size_bytes"] == len(FIXTURE)
             and grant["policy_sha256"] == trust.policy_sha256, "fixture_binding_denied")
     return grant
-
-
-def fixture_grant(trust, now, *, job_id=None, nonce=None):
-    """Test-only signing helper using the ephemeral in-memory fixture key."""
-    grant = {"version": 1, "scope": SCOPE, "audience": trust.audience,
-             "job_id": job_id or str(uuid.uuid4()), "nonce": nonce or str(uuid.uuid4()),
-             "fixture_sha256": digest(FIXTURE), "size_bytes": len(FIXTURE),
-             "policy_sha256": trust.policy_sha256, "issued_at": now,
-             "expires_at": now + MAX_TTL}
-    raw = canonical(grant)
-    return raw, hmac.digest(trust.key, raw, "sha256")
 
 
 def anchor_record(trust, ledger, raw):
@@ -264,6 +298,7 @@ def initialize(parent):
     require(os.getuid() == os.geteuid() and os.geteuid() != 0, "nonroot_required")
     parent_st = dircheck(parent, 0o700)
     require(not names(parent, 2), "initialization_requires_empty_parent")
+    check_directory_creation_mode(parent)
     mkdir(parent, "authority")
     mkdir(parent, "anchor")
     with childdir(parent, "authority") as auth, childdir(parent, "anchor") as anchor:
@@ -286,6 +321,15 @@ class Authority:
     def __init__(self, parent, trust):
         self.parent = parent  # caller-owned descriptor; no user-supplied filesystem path
         self.trust = trust
+        # Accessed under the pinned authority lock only; never persisted.
+        self._high_water = None
+
+    def observe(self, sequence, raw):
+        current = (sequence, digest(raw))
+        previous = self._high_water
+        require(previous is None or current[0] > previous[0] or current == previous,
+                "authority_high_water_denied")
+        self._high_water = current
 
     @contextlib.contextmanager
     def locked(self):
@@ -360,9 +404,32 @@ class Authority:
         actual = names(jobs, MAX_JOBS)
         require(actual <= ids and {r["job_id"] for r in ledger["records"]
                                   if r["state"] == "complete"} <= actual, "job_tree_denied")
+        for row in ledger["records"]:
+            if row["state"] == "reserved" and row["job_id"] in actual:
+                self.check_reserved(jobs, row["job_id"])
+        self.observe(ledger["sequence"], raw)
         return ledger
 
-    def commit(self, auth, anchor, ledger, interrupted=False):
+    def check_reserved(self, jobs, job_id):
+        # Inspect metadata only. Incomplete files are never opened as evidence,
+        # and a reserved job is never trusted, resumed, or marked complete.
+        st = os.stat(job_id, dir_fd=jobs, follow_symlinks=False)
+        mode = stat.S_IMODE(st.st_mode)
+        require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid()
+                and mode in (0o700, 0o500), "reserved_directory_denied")
+        with childdir(jobs, job_id, mode) as job:
+            require(identity(os.fstat(job)) == identity(st), "reserved_directory_denied")
+            found = names(job, len(ARTIFACT_CAPS))
+            require(found <= set(ARTIFACT_CAPS), "reserved_tree_denied")
+            for name in found:
+                item = os.stat(name, dir_fd=job, follow_symlinks=False)
+                require(stat.S_ISREG(item.st_mode) and item.st_uid == os.geteuid()
+                        and item.st_nlink == 1
+                        and stat.S_IMODE(item.st_mode) in (0o600, 0o400)
+                        and 0 <= item.st_size <= ARTIFACT_CAPS[name],
+                        "reserved_artifact_denied")
+
+    def commit(self, auth, anchor, ledger):
         ledger["sequence"] += 1
         raw = canonical(ledger)
         require(len(raw) <= MAX_LEDGER, "ledger_budget_denied")
@@ -370,9 +437,8 @@ class Authority:
         # If interrupted before the separately stored anchor is committed,
         # all later admission/recovery fails closed. Operator reconciliation
         # would need a separately authorized trusted procedure.
-        if interrupted:
-            raise Interrupted("fixture_interruption_before_anchor")
         replace_record(anchor, "anchor.json", anchor_record(self.trust, ledger, raw))
+        self.observe(ledger["sequence"], raw)
 
     @staticmethod
     def expected_handoff(row):
@@ -415,14 +481,16 @@ class Authority:
             require(digest(receipt) == row["receipt_sha256"], "receipt_digest_denied")
             return digest(receipt)
 
-    def run_fixture(self, raw, signature, media, dependency_evidence, *, fault=""):
+    def run_fixture(self, raw, signature, media, dependency_evidence):
         """One bounded operation. No resume function, URLs, or worker dispatch."""
-        require(fault in FAULTS, "fixture_fault_denied")
+        require(os.getuid() == os.geteuid() and os.geteuid() != 0,
+                "nonroot_required")
         require(type(media) is bytes and len(media) <= MAX_INPUT and media == FIXTURE,
                 "synthetic_media_only")
-        # Authenticate and validate all input before writing a reservation.
+        # Reject unauthenticated inputs without parsing or taking the lock.
+        grant = authenticate(self.trust, raw, signature, int(time.time()))
         with self.locked() as (auth, anchor, jobs, ledger):
-            grant = authenticate(self.trust, raw, signature, int(time.time()))
+            check_expiry(grant, int(time.time()))
             verify_dependency_evidence(dependency_evidence, grant["policy_sha256"])
             # Do not admit new work if a prior completed artifact is inconsistent.
             for previous in ledger["records"]:
@@ -433,20 +501,18 @@ class Authority:
                         and r["grant_sha256"] != gh for r in ledger["records"]),
                     "grant_consumed_reconcile_only")
             require(len(ledger["records"]) < MAX_JOBS, "ledger_capacity_denied")
+            check_directory_creation_mode(jobs)
+            check_expiry(grant, int(time.time()))
             row = {k: grant[k] for k in ("job_id", "nonce", "fixture_sha256",
                                           "size_bytes", "policy_sha256")}
             row.update(grant_sha256=gh, state="reserved", receipt_sha256="")
             ledger["records"].append(row)
-            self.commit(auth, anchor, ledger, fault == "before_anchor")
-            if fault == "after_reserve":
-                raise Interrupted("fixture_interruption_after_reserve")
+            self.commit(auth, anchor, ledger)
             mkdir(jobs, row["job_id"])
             with childdir(jobs, row["job_id"]) as job:
                 handoff = self.expected_handoff(row)
                 write_new(job, "handoff.json", handoff, 0o400)
                 write_new(job, "media.synthetic", media, 0o400)
-                if fault == "after_handoff":
-                    raise Interrupted("fixture_interruption_after_handoff")
                 # Verify exact inputs before simulating any processing.
                 require(names(job, 2) == {"handoff.json", "media.synthetic"}
                         and read_file(job, "handoff.json", MAX_RECEIPT, 0o400) == handoff
@@ -464,21 +530,34 @@ class Authority:
                     "receipt_readback_denied")
             require(int(time.time()) < grant["expires_at"], "expiry_denied")
             row["state"] = "complete"
-            self.commit(auth, anchor, ledger, fault == "before_final_anchor")
+            self.commit(auth, anchor, ledger)
             return {"status": "verified_synthetic_fixture", "job_id": row["job_id"],
                     "receipt_sha256": row["receipt_sha256"], "network_enabled": False}
 
     def reconcile(self, job_id):
-        """Read-only reconciliation; never completes or retries a reservation."""
+        """Read-only; never completes, retries, repairs or rewrites evidence."""
         require(uid(job_id), "job_id_denied")
-        with self.locked() as (_, _, jobs, ledger):
-            row = next((r for r in ledger["records"] if r["job_id"] == job_id), None)
-            require(row is not None, "unknown_job")
-            if row["state"] == "reserved":
-                return {"status": "quarantine_reserved", "job_id": job_id}
-            try:
-                value = self.inspect(jobs, row)
-            except (Denied, OSError):
-                return {"status": "quarantine_artifacts", "job_id": job_id}
-            return {"status": "verified_synthetic_fixture", "job_id": job_id,
-                    "receipt_sha256": value, "network_enabled": False}
+        loaded = False
+        try:
+            with self.locked() as (_, _, jobs, ledger):
+                loaded = True
+                row = next((r for r in ledger["records"] if r["job_id"] == job_id), None)
+                require(row is not None, "unknown_job")
+                if row["state"] == "reserved":
+                    return {"status": "quarantine_reserved", "job_id": job_id}
+                try:
+                    value = self.inspect(jobs, row)
+                except (Denied, OSError):
+                    return {"status": "quarantine_artifacts", "job_id": job_id}
+                # Same-component synthetic byte consistency, not independent verification.
+                return {"status": "verified_synthetic_fixture", "job_id": job_id,
+                        "receipt_sha256": value, "network_enabled": False}
+        except Denied as exc:
+            # Only authority-level load failures become a quarantine status.
+            # Busy, invalid parent identity and invalid caller context are
+            # distinct denials; never represent an unreadable state as success.
+            if loaded or str(exc) in ("authority_busy", "nonroot_required",
+                                      "authority_parent_identity_denied"):
+                raise
+            return {"status": "quarantine_authority_inconsistent",
+                    "reason": str(exc), "job_id": job_id, "network_enabled": False}
