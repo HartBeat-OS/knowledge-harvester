@@ -1,18 +1,18 @@
-# HB-KH-GENIE-LIVE-01 — Phase 4A offline fixture remediation
+# HB-KH-GENIE-LIVE-01 — Phase 4B offline fixture security remediation
 
-Founder-approved follow-up to pinned Harvester PR #55
-`509593cc4876e94de9bf7fb6c1e9c5e512e43f5e`, independently reviewed in
-[Core PR #44](https://github.com/HartBeat-OS/HartBeatOS/pull/44#pullrequestreview-6564886908).
-Original review evidence remains pinned; this is a new stacked draft, not approval
-or acceptance of the earlier review. Gate 4 OPEN; external trial NOT READY.
+Founder-authorized bounded follow-up to Harvester draft PR #56,
+`5f357750a30f1578e1f21402a2b8f6e411ec7956`, independently source-reviewed in
+[Core PR #45](https://github.com/HartBeat-OS/HartBeatOS/pull/45#pullrequestreview-6568759038).
+Prior drafts, code and independent comments are preserved. Gate 4 OPEN;
+external trial NOT READY. No KH finding closed.
 
-Only three standalone fixture files changed. The Harvester CLI, application, URL
-denial, prior preview sources, accounts, sandbox profiles, permissions, OS/network
-configuration, release, signing and production are untouched. No public media,
-network transport, real worker/media/parser/Whisper, real signing credential,
-provider or autonomous dispatch. Tests use only private disposable synthetic roots,
-fixed bounded local test children and an ephemeral symmetric fixture key. No
-runtime installation or migration from prior fixture state.
+Only three standalone synthetic fixture files changed. No product CLI,
+application, URL denial, acquisition, public media, external network transport,
+real worker, real credential, new dependency, runtime installation, release,
+account, permission, sandbox or operating-system configuration change. No
+migration from older fixture state. All keys are ephemeral synthetic test-only
+material. No autonomous dispatch. The review does not establish the inherited
+product call graph.
 
 ## Run (existing non-root POSIX Python 3.12+; no installs)
 
@@ -21,55 +21,52 @@ From a trusted checkout of the exact draft head:
     cd KhDurableAuthorityPreview
     python3 -I -B -m unittest discover -s . -p test_fixture.py -v
 
-Local Linux Python 3.12.16: 70/70 tests passed, including all 45 original test
-method names with sharpened assertions and 25 new test methods. No native or
-independent acceptance of Phase 4A is implied. Native execution requires
-separate authorization and exact source pins. Never run as root.
+Local Linux Python 3.12.16: 92/92 tests passed (70 retained names and intents,
+22 additional tests). Includes an expressly labelled limitation test: a passed
+limitation test is not proof of durable rollback resistance. Native VM1 and
+independent source-only acceptance of this increment require separate founder
+authorization and exact source pins.
 
-## Remediation and verification map
+## Phase 4B review-disposition map
 
-| Finding | Fixture improvement | Residual boundary |
+| Observation | Fixture-only change | Residual boundary |
 | --- | --- | --- |
-| F-01 / KH-03 | In-memory sequence and digest high-water mark updated after validated load and successful two-record commit, under lock. Reject lower sequence and same-sequence conflicting digest. Exact paired-rollback and equal-sequence tests in private synthetic roots. | Same live Authority instance only, no persistent monotonic counter or independently owned anchor. New instances/restarts and snapshot or power-loss rollback remain unproven. |
-| F-02 / KH-17, F-06 | Signing helper and crash seams moved exclusively to test module; no fault parameter exposed in fixture API. Tests inject fixed failures using test-only mocks. | Symmetric ephemeral fixture HMAC verifier can still sign; no real key custody, issuer separation, or revocation. |
-| F-03 / KH-15 | Read-only reconciliation reports fixed quarantine_authority_inconsistent status and fixed reason for failed authority state load. Admission denied; lock busy, wrong parent/caller and unknown job remain distinct denials. | No automatic repair, overwrite, resume, or grant reuse. Trusted operator recovery procedure separately gated. |
-| F-04 / KH-11 | Fresh empty directory mode probe in trusted private root before reservation (and initialization), removed in finally; reject owner-restricting umask without consuming grant. No process-global umask change or chmod of unexpected entries. | Caller must keep umask stable during admission; interrupted probe fails exact-tree check and is not auto-repaired. No native ACL/ancestor guarantee. |
-| F-05 / KH-17 | Type/size and MAC verification before decoding or taking lock; bounded syntax depth of 16 (ignores quoted and escaped brackets); expiry rechecked after lock, before reservation and before completing. | No trusted clock, external identity or hostile external parser proof. |
-| F-07 / KH-10 | Reserved roots checked for type, owner, exact allowed modes, bounded known entry names and metadata (regular file, single link, permitted restrictive modes, size caps). Never read reserved artifact contents; reject dirty/inconsistent reserved entries. | Not recursive or aggregate CPU/RAM/disk enforcement, same-UID model only. |
-| F-08 / KH-06 | Exact denial assertions distinguish grant policy-binding failure from synthetic policy-pin failure; latter exercised with test-only changed policy constants. | Synthetic membership/digest checks only, no native executable, dylib/loader, trust-chain or model attestation. |
-| F-09 / KH-12 | Phase 4A fixture build label distinct; explicitly label rather than measured identity. | Independent artifact and native build verification still BLOCKED. |
-| F-10 / KH-10/11/15 | Document remaining platform, filesystem, ACL/ancestor/capabilities and durability requirements. | No power-loss or native FS semantics proof. |
-| F-11 | Exact denial reasons, unchanged-state checks, completed-grant root copy, lock-busy, input/signature, clock boundaries, identity, concurrency, reserved-tree and interrupted-write tests. | Test execution is not independent source review or a product system guarantee. |
-| F-12 / KH-07 | Existing verified_synthetic_fixture status explicitly means same-component byte consistency, not independent verification. | Immutable cross-UID handoff and independent result verification still BLOCKED. |
+| N-01 / F-01 / I-09 | Under the pinned lock, an immutable bounded in-memory observation binds sequence, digest, ordered stable identity fields, state and receipt digest. Prior records must persist as an ordered prefix; only reserved-to-complete progression is allowed, and completed receipt binding cannot change. Validate proposed commit observation before writing; advance only after both stores are replaced. Tests cover omission, changed identity, reorder, reverse transition and changed completed receipt at higher sequence, and valid concurrent extensions. | Same live instance only. Fresh instance or restart has no independently durable history; interrupted first commit may leave the last observed state unchanged. Explicit limitation test demonstrates acceptance of an older valid synthetic pair by a fresh instance (unknown job, not quarantine). No durable anti-rollback claim or repair. |
+| I-10 / F-01 | Version 2 anchor includes a synthetic HMAC over domain-separated canonical audience, sequence and ledger digest. Exact comparison on readback; MAC tamper and grant-MAC substitution tests. | Same ephemeral symmetric key belongs to trusted fixture caller; cannot stop replay of prior authentic pairs, key-holder compromise, snapshot/power-loss rollback, or prove independent authority. No persistent key or migration. |
+| N-02/N-03 | Explicitly preserve fail-closed availability coupling, probe leftovers and dirty evidence; tests cover the leftover probe, dirty reserved job blocking all admissions/reconciliation, and tampered completed output blocking new admission while unrelated clean jobs can still reconcile. | No automatic cleanup, deletion, retry, repair, resumption, grant reuse, or operator recovery procedure. A caller must keep its process umask stable. |
+| N-04/N-05 / F-03 | Fixed distinctions for pending ledger/anchor records, invalid parent context/tree, authority I/O denial, busy and unknown job. Initialization maps creation conflicts and OS errors to bounded fixed reasons; no overwrite or cleanup of competing/partial state. Tests fault-inject initialization conflict and I/O, reconcile I/O and busy, parent context and pending anchor. | I/O category is not proof that a failure is transient; no automatic retries. Initialization is not a cross-user synchronized service. Exact error distinctions are fixture diagnostics, not permission to repair. |
+| N-06 / F-11 | Read-only and denial assertions include inode/device, mtime_ns, mode, link count, size and bytes for tested evidence; all hardlink artifacts inside private outer temp root. Fork-based process tests now run inside separate clean single-threaded Python test interpreters with bounded timeouts (no fixture secrets in argv); prior abrupt exit and one-winner assertions retained. Additional ledger depth, nonfinite and byte budget tests; authenticated invalid scope/binding rejected before lock. | Native ACL/ancestor semantics, filesystem locking, actual storage durability, platform-specific process behavior and complete independent runtime reproduction not established. Test-only injected faults are not power-loss testing. |
+| N-07 / F-02 | Document that trust is ephemeral and not a custody boundary; reject ordinary pickle serialization and omit key from repr. | Key remains accessible to trusted Python caller and dataclass field introspection/asdict; not a secure secret container, issuer separation, revocation or real key custody. Never export or log. |
 
-## Existing contract preserved
+## Existing contract and security boundaries
 
-- Fixed input, strict scope and ephemeral fixture HMAC; no URL/path/executable fields.
-- Explicit private parent, trusted identity pins and exclusive bounded lock. One
-  consumed grant/job/nonce; reservation persists before job staging. Bounded
-  record, job and byte counts. Ledger-before-anchor synced replacement; inconsistent
-  state, missing store, interrupted transition and pending records fail closed.
-- Descriptor-relative no-follow accesses, exact owner/modes, single-link bounded
-  regular-file reads and readback; completed job contains exactly four known
-  artifacts. No implicit repair or retry. Source bytes and receipt bound by
-  digest and size. Reserved artifact metadata is checked, not trusted as evidence.
-- The empty mode probe is not job staging and contains no media or grant data.
-  A crash may leave a probe, which is quarantined by exact tree validation.
-  No process-global mode adjustment. Existing file modes remain restricted.
-- Resource bounds here cover synthetic record and entry sizes/counts and lock
-  wait, not whole-job resources or public network egress. One supported test
-  process may still own all fixture resources under the same UID.
-- Native filesystem durability (including power loss), real independent anchor,
-  separate-UID trust, real verify-only authorization, immutable handoff, native
-  dependency/build identity, parser confinement, descendant termination and
-  aggregate CPU/RAM/disk/process/output/time enforcement remain separate work.
-  KH-01/02/04/05/08/09 and all existing KH findings remain open. No security
-  finding is closed by developer tests.
+- Fixed synthetic bytes; bounded canonical grant, authenticating before parsing
+  or locking, strict scope/audience/binding, exact denial codes, expiry rechecks,
+  explicit non-root private parent and pinned identities. Exclusive bounded lock,
+  consumed grant/job/nonce, reservation before staging, bounded records/jobs and
+  byte counts, ledger-before-anchor replacement, exact tree and metadata checks.
+- Descriptor-relative no-follow regular-file reads with exact restrictive
+  modes, ownership, single links, size/identity checks and readback remain.
+  Reserved artifacts are inspected by metadata only, never trusted or resumed.
+  Completed output remains same-component byte consistency, not independently
+  verified evidence. Reconciliation is read-only; unsafe state is denied or
+  quarantined, not made usable. Old evidence and old fixture stores are not
+  migrated or rewritten by initialization.
+- No whole-job CPU/RAM/disk/process/output/time containment, deny-default worker
+  confinement, native dependency/build attestation, independent result
+  verification, independently owned rollback-resistant anchor, real verify-only
+  issuer, native ACL/ancestor checks, trusted clock or crash/power-loss proof.
+  KH-01/02/03/04/05/06/07/08/09 and all remaining KH findings stay open.
+- Phase 5 (native confinement, descendant lifecycle, egress and aggregate
+  resource enforcement feasibility) remains separately gated. No public
+  harvesting, real external trial, unattended operation, product integration,
+  deployment, approval or merge.
 
 ## Rollback and acceptance
 
-Abandon this new stacked draft or use ordinary reviewed Git workflow. Do not
-merge or install. Original PR #55, prior #49–54, Core #44 review and working RC2
-are unchanged. Independent source review and native VM1 testing of this exact
-candidate require separate acceptance. Phase 5 is separately gated; no public
-harvesting, external trial or production approval.
+Abandon this new stacked draft through ordinary reviewed Git workflow. Do not
+modify the earlier drafts or evidence, merge, install, or deploy. Next step is
+separately authorized exact-pin native and independent source-only evaluation;
+do not automatically reopen indefinite fixture polishing. Assess outstanding
+production-only controls as blocked requirements in the next bounded design
+decision.
