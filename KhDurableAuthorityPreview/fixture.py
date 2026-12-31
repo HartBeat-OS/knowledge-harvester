@@ -6,7 +6,9 @@ HMAC key; no real authority, worker process, media parser, network, or native
 dependency attestation is implemented here. A same-UID authority compromise or
 joint rollback of ledger and anchor across new authority instances/restarts
 remains outside this fixture's threat model. A live instance remembers the
-highest observed sequence and digest; this is not an independent durable anchor.
+highest observed sequence, digest and append-only record identities; this is not
+an independent durable anchor. A synthetic keyed seal authenticates the pair
+only against parties without the ephemeral key, not against replay of old pairs.
 """
 import contextlib
 import dataclasses
@@ -31,7 +33,7 @@ MAX_TTL = 120
 MAX_JSON_DEPTH = 16
 FIXTURE = b"HartBeat OS synthetic offline handoff bytes v1\n"
 SCOPE = "offline_synthetic_authority_v1"
-BUILD = "rc2-standalone-fixture-model-phase4a"
+BUILD = "rc2-standalone-fixture-model-phase4b"
 DEPENDENCIES = {
     "processor.synthetic": b"synthetic processor identity v1",
     "verifier.synthetic": b"synthetic verifier identity v1",
@@ -245,7 +247,10 @@ def replace_record(parent, name, raw):
 
 @dataclasses.dataclass(frozen=True)
 class FixtureTrust:
-    """Trusted in-memory fixture configuration, not persisted in a job."""
+    """Trusted in-memory fixture configuration, not a key custody boundary.
+
+    Never serialize, log or export this object; the caller can access its key.
+    """
     audience: str
     key: bytes = dataclasses.field(repr=False)
     parent_identity: tuple
@@ -254,6 +259,9 @@ class FixtureTrust:
     jobs_identity: tuple
     lock_identity: tuple
     policy_sha256: str
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("fixture trust serialization denied")
 
 
 def check_expiry(grant, now):
@@ -284,11 +292,26 @@ def authenticate(trust, raw, signature, now):
 
 
 def anchor_record(trust, ledger, raw):
-    return canonical({"version": 1, "audience": trust.audience,
-                      "sequence": ledger["sequence"], "ledger_sha256": digest(raw)})
+    # A distinct domain prevents using the synthetic grant MAC as an anchor MAC.
+    payload = {"version": 2, "audience": trust.audience,
+               "sequence": ledger["sequence"], "ledger_sha256": digest(raw)}
+    payload["mac_sha256"] = hmac.digest(
+        trust.key, b"KH-fixture-anchor-v2\x00" + canonical(payload), "sha256").hex()
+    return canonical(payload)
 
 
 def initialize(parent):
+    # Exclusive creation is fail-closed; concurrent setup must never overwrite
+    # or clean up another initializer's state. Partial setup is not recoverable.
+    try:
+        return _initialize(parent)
+    except FileExistsError:
+        raise Denied("initialization_conflict") from None
+    except OSError:
+        raise Denied("initialization_io_denied") from None
+
+
+def _initialize(parent):
     """One explicit, exclusive setup inside an already-private fixture parent.
 
     No reopen or missing-state repair is allowed here. A different authority
@@ -324,21 +347,45 @@ class Authority:
         # Accessed under the pinned authority lock only; never persisted.
         self._high_water = None
 
-    def observe(self, sequence, raw):
-        current = (sequence, digest(raw))
+    def observation(self, ledger, raw):
+        # Immutable bounded snapshot; no references into the mutable ledger.
+        # Previously observed records must remain an exact ordered prefix,
+        # with only reserved -> complete allowed and all identity fields fixed.
+        rows = tuple((canonical({k: v for k, v in row.items()
+                                 if k not in ("state", "receipt_sha256")}),
+                      row["state"], row["receipt_sha256"])
+                     for row in ledger["records"])
+        current = (ledger["sequence"], digest(raw), rows)
         previous = self._high_water
-        require(previous is None or current[0] > previous[0] or current == previous,
-                "authority_high_water_denied")
-        self._high_water = current
+        if previous is not None:
+            require(current[0] > previous[0] or current == previous,
+                    "authority_high_water_denied")
+            require(len(rows) >= len(previous[2]), "authority_record_history_denied")
+            for old, new in zip(previous[2], rows):
+                require(old[0] == new[0] and
+                        (old == new or (old[1] == "reserved" and new[1] == "complete")),
+                        "authority_record_history_denied")
+        return current
+
+    def observe(self, ledger, raw):
+        self._high_water = self.observation(ledger, raw)
 
     @contextlib.contextmanager
     def locked(self):
         try:
             require(os.getuid() == os.geteuid() and os.geteuid() != 0,
                     "nonroot_required")
-            require(identity(dircheck(self.parent, 0o700)) == self.trust.parent_identity,
+            try:
+                parent_st = dircheck(self.parent, 0o700)
+            except Denied:
+                raise Denied("authority_parent_context_denied") from None
+            require(identity(parent_st) == self.trust.parent_identity,
                     "authority_parent_identity_denied")
-            require(names(self.parent, 2) == {"authority", "anchor"},
+            try:
+                parent_names = names(self.parent, 2)
+            except Denied:
+                raise Denied("authority_parent_tree_denied") from None
+            require(parent_names == {"authority", "anchor"},
                     "authority_parent_tree_denied")
             with childdir(self.parent, "authority") as auth, childdir(self.parent, "anchor") as anchor:
                 require(identity(dircheck(auth, 0o700)) == self.trust.authority_identity
@@ -358,6 +405,16 @@ class Authority:
                                 raise
                             require(time.monotonic() < end, "authority_busy")
                             time.sleep(0.01)
+                    # Distinguish interrupted records from unrelated tree excess;
+                    # never open, remove or retry pending records.
+                    for directory, pending in ((auth, "ledger.json.pending"),
+                                               (anchor, "anchor.json.pending")):
+                        try:
+                            os.stat(pending, dir_fd=directory, follow_symlinks=False)
+                        except FileNotFoundError:
+                            pass
+                        else:
+                            raise Denied("authority_pending_record_denied")
                     require(names(auth, 3) == {"lock", "ledger.json", "jobs"}
                             and names(anchor, 1) == {"anchor.json"}, "authority_tree_denied")
                     with childdir(auth, "jobs") as jobs:
@@ -371,6 +428,10 @@ class Authority:
             raise Denied("authority_io_denied") from None
 
     def load(self, auth, anchor, jobs):
+        # Explicit ledger byte budget; read_file still independently checks size,
+        # ownership, mode, identity and single-link regular-file semantics.
+        st = os.stat("ledger.json", dir_fd=auth, follow_symlinks=False)
+        require(st.st_size <= MAX_LEDGER, "ledger_budget_denied")
         raw = read_file(auth, "ledger.json", MAX_LEDGER, 0o600)
         ledger = decode(raw, MAX_LEDGER)
         require(set(ledger) == {"version", "audience", "sequence", "records"}
@@ -407,7 +468,7 @@ class Authority:
         for row in ledger["records"]:
             if row["state"] == "reserved" and row["job_id"] in actual:
                 self.check_reserved(jobs, row["job_id"])
-        self.observe(ledger["sequence"], raw)
+        self.observe(ledger, raw)
         return ledger
 
     def check_reserved(self, jobs, job_id):
@@ -433,12 +494,13 @@ class Authority:
         ledger["sequence"] += 1
         raw = canonical(ledger)
         require(len(raw) <= MAX_LEDGER, "ledger_budget_denied")
+        current = self.observation(ledger, raw)
         replace_record(auth, "ledger.json", raw)
         # If interrupted before the separately stored anchor is committed,
         # all later admission/recovery fails closed. Operator reconciliation
         # would need a separately authorized trusted procedure.
         replace_record(anchor, "anchor.json", anchor_record(self.trust, ledger, raw))
-        self.observe(ledger["sequence"], raw)
+        self._high_water = current
 
     @staticmethod
     def expected_handoff(row):
@@ -557,7 +619,9 @@ class Authority:
             # Busy, invalid parent identity and invalid caller context are
             # distinct denials; never represent an unreadable state as success.
             if loaded or str(exc) in ("authority_busy", "nonroot_required",
-                                      "authority_parent_identity_denied"):
+                                      "authority_parent_identity_denied",
+                                      "authority_parent_context_denied",
+                                      "authority_io_denied"):
                 raise
             return {"status": "quarantine_authority_inconsistent",
                     "reason": str(exc), "job_id": job_id, "network_enabled": False}
