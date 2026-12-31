@@ -6,6 +6,9 @@ import fcntl
 import hmac
 import json
 import os
+import pickle
+import subprocess
+import sys
 from pathlib import Path
 import shutil
 import signal
@@ -40,7 +43,8 @@ class FixtureTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="kh-offline-durable-")
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = Path(self.tmp.name) / "authority-parent"
+        self.root.mkdir(mode=0o700)
         self.fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         self.addCleanup(os.close, self.fd)
         self.trust = initialize(self.fd)
@@ -101,20 +105,35 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(json.loads(self.ledger.read_bytes())["records"], [])
         self.assertEqual(list(self.jobs.iterdir()), [])
 
+    @staticmethod
+    def snapshot(*paths):
+        values = {}
+        for p in paths:
+            try:
+                st = p.lstat()
+            except FileNotFoundError:
+                continue
+            values[p] = (st.st_dev, st.st_ino, st.st_mtime_ns,
+                         st.st_mode, st.st_nlink, st.st_size,
+                         p.read_bytes() if stat.S_ISREG(st.st_mode) else None)
+        return values
+
     def deny_unused(self, reason, raw=None, sig=None, **opts):
-        before = (self.ledger.read_bytes(), self.anchor.read_bytes())
+        before = self.snapshot(self.ledger, self.anchor)
         with self.assertRaisesRegex(Denied, "^" + reason + "$"):
             self.run_fixture(raw, sig, **opts)
         self.assert_unused()
-        self.assertEqual(before, (self.ledger.read_bytes(), self.anchor.read_bytes()))
+        self.assertEqual(before, self.snapshot(self.ledger, self.anchor))
 
     def assert_authority_quarantine(self, reason):
-        before = {p: p.read_bytes() for p in (self.ledger, self.anchor) if p.exists()}
+        paths = (self.ledger, self.anchor, self.ledger.with_suffix(".json.pending"),
+                 self.anchor.with_suffix(".json.pending"))
+        before = self.snapshot(*paths)
         result = self.authority.reconcile(self.job_id)
         self.assertEqual(result, {"status": "quarantine_authority_inconsistent",
                                   "reason": reason, "job_id": self.job_id,
                                   "network_enabled": False})
-        self.assertEqual(before, {p: p.read_bytes() for p in (self.ledger, self.anchor) if p.exists()})
+        self.assertEqual(before, self.snapshot(*paths))
 
     def assert_replay_denied(self):
         with self.assertRaisesRegex(Denied, "^grant_consumed_reconcile_only$"):
@@ -131,7 +150,8 @@ class FixtureTests(unittest.TestCase):
         result = self.complete()
         job = self.jobs / self.job_id
         before = {p.name: (p.read_bytes(), stat.S_IMODE(p.stat().st_mode)) for p in job.iterdir()}
-        ledger, anchor = self.ledger.read_bytes(), self.anchor.read_bytes()
+        paths = (self.ledger, self.anchor, job, *job.iterdir())
+        snapshot = self.snapshot(*paths)
         self.assertEqual(result["receipt_sha256"], digest(before["receipt.json"][0]))
         receipt = json.loads(before["receipt.json"][0])
         self.assertEqual(receipt["artifact_sha256"], digest(before["result.synthetic"][0]))
@@ -141,7 +161,7 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(job.stat().st_mode), 0o500)
         self.assertEqual(self.authority.reconcile(self.job_id), result)
         self.assertEqual(before, {p.name: (p.read_bytes(), stat.S_IMODE(p.stat().st_mode)) for p in job.iterdir()})
-        self.assertEqual((ledger, anchor), (self.ledger.read_bytes(), self.anchor.read_bytes()))
+        self.assertEqual(snapshot, self.snapshot(*paths))
         self.assert_replay_denied()
 
     def test_fresh_instance_replay_denied(self):
@@ -259,7 +279,26 @@ class FixtureTests(unittest.TestCase):
         os.waitpid(pid, 0)
         self.fail("bounded test child timed out")
 
+    def isolated_process_case(self, name):
+        # A clean single-threaded interpreter owns the fork and all fixture
+        # material. No key, grant, or filesystem data travels in argv or env.
+        script = (
+            "import sys, unittest; sys.path.insert(0, sys.argv[1]); "
+            "from test_fixture import FixtureTests; "
+            "result = unittest.TextTestRunner(verbosity=2).run("
+            "unittest.TestSuite([FixtureTests(sys.argv[2])])); "
+            "sys.exit(not result.wasSuccessful())"
+        )
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", "-c", script,
+             str(Path(__file__).resolve().parent), name],
+            capture_output=True, text=True, timeout=15, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_abrupt_separate_process_reservation(self):
+        self.isolated_process_case("_check_abrupt_separate_process_reservation")
+
+    def _check_abrupt_separate_process_reservation(self):
         # Exit in the fixed child immediately after durable reservation commit,
         # without exception unwinding or normal context-manager cleanup.
         pid = os.fork()
@@ -280,6 +319,9 @@ class FixtureTests(unittest.TestCase):
         self.assert_replay_denied()
 
     def test_two_processes_single_winner(self):
+        self.isolated_process_case("_check_two_processes_single_winner")
+
+    def _check_two_processes_single_winner(self):
         children = []
         for _ in range(2):
             pid = os.fork()
@@ -338,9 +380,9 @@ class FixtureTests(unittest.TestCase):
         p = self.ledger.with_name("ledger.json.pending")
         p.write_bytes(b"interrupted")
         p.chmod(0o600)
-        with self.assertRaisesRegex(Denied, "^tree_budget_denied$"):
+        with self.assertRaisesRegex(Denied, "^authority_pending_record_denied$"):
             self.run_fixture()
-        self.assert_authority_quarantine("tree_budget_denied")
+        self.assert_authority_quarantine("authority_pending_record_denied")
         self.assertEqual(p.read_bytes(), b"interrupted")
 
     def test_missing_completed_job_denied(self):
@@ -397,7 +439,7 @@ class FixtureTests(unittest.TestCase):
     def test_hardlink_artifact_quarantined(self):
         self.complete()
         job = self.jobs / self.job_id
-        with tempfile.TemporaryDirectory(prefix="kh-link-", dir=self.tmp.name + "/../") as tmp:
+        with tempfile.TemporaryDirectory(prefix="kh-link-", dir=self.tmp.name) as tmp:
             os.link(job / "media.synthetic", Path(tmp) / "fixture")
             self.assertEqual(self.authority.reconcile(self.job_id)["status"], "quarantine_artifacts")
 
@@ -711,7 +753,9 @@ class FixtureTests(unittest.TestCase):
         probe.mkdir(mode=0o700)
         with self.assertRaisesRegex(Denied, "^job_tree_denied$"):
             self.run_fixture()
+        before = self.snapshot(probe)
         self.assert_authority_quarantine("job_tree_denied")
+        self.assertEqual(before, self.snapshot(probe))
         self.assertTrue(probe.is_dir())
         self.assertEqual(json.loads(self.ledger.read_bytes())["records"], [])
 
@@ -743,9 +787,9 @@ class FixtureTests(unittest.TestCase):
 
     def test_extra_parent_entry_denied(self):
         (self.root / "extra").write_bytes(b"synthetic")
-        with self.assertRaisesRegex(Denied, "^tree_budget_denied$"):
+        with self.assertRaisesRegex(Denied, "^authority_parent_tree_denied$"):
             self.run_fixture()
-        self.assert_authority_quarantine("tree_budget_denied")
+        self.assert_authority_quarantine("authority_parent_tree_denied")
 
     def test_interrupted_record_write_quarantines_without_repair(self):
         ordinary = fixture.write_new
@@ -757,11 +801,11 @@ class FixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(Denied, "^authority_io_denied$"):
                 self.run_fixture()
         pending = self.ledger.with_name("ledger.json.pending")
-        before = pending.read_bytes()
-        self.assert_authority_quarantine("tree_budget_denied")
-        with self.assertRaisesRegex(Denied, "^tree_budget_denied$"):
+        before = self.snapshot(pending)
+        self.assert_authority_quarantine("authority_pending_record_denied")
+        with self.assertRaisesRegex(Denied, "^authority_pending_record_denied$"):
             self.run_fixture()
-        self.assertEqual(before, pending.read_bytes())
+        self.assertEqual(before, self.snapshot(pending))
 
     def test_test_fault_and_signer_not_authority_api(self):
         self.assertFalse(hasattr(fixture, "fixture_grant"))
@@ -775,6 +819,238 @@ class FixtureTests(unittest.TestCase):
         with self.assertRaisesRegex(Denied, "^unknown_job$"):
             self.authority.reconcile(self.job_id)
         self.assert_unused()
+
+
+    def write_test_ledger(self, ledger):
+        # Test-owned synthetic state only; permitted to simulate a trusted
+        # same-UID fixture writer with the key. Not an authority repair API.
+        raw = canonical(ledger)
+        self.ledger.write_bytes(raw)
+        self.anchor.write_bytes(fixture.anchor_record(self.trust, ledger, raw))
+
+    def reserve_without_job(self):
+        with self.assertRaisesRegex(Interrupted, "^after_reserve$"):
+            self.run_fixture(fault="after_reserve")
+
+    def new_reserved_row(self):
+        raw, _ = fixture_grant(self.trust, int(time.time()))
+        grant = json.loads(raw)
+        row = {k: grant[k] for k in ("job_id", "nonce", "fixture_sha256",
+                                    "size_bytes", "policy_sha256")}
+        row.update(grant_sha256=digest(raw), state="reserved", receipt_sha256="")
+        return row
+
+    def assert_history_denied(self):
+        self.assert_authority_quarantine("authority_record_history_denied")
+        with self.assertRaisesRegex(Denied, "^authority_record_history_denied$"):
+            self.run_fixture()
+
+    def test_live_history_rejects_higher_sequence_omission(self):
+        self.reserve_without_job()
+        ledger = json.loads(self.ledger.read_bytes())
+        ledger["records"] = [self.new_reserved_row(), self.new_reserved_row()]
+        ledger["sequence"] = 2
+        self.write_test_ledger(ledger)
+        self.assert_history_denied()
+
+    def test_live_history_rejects_higher_sequence_identity_change(self):
+        self.reserve_without_job()
+        ledger = json.loads(self.ledger.read_bytes())
+        ledger["records"][0]["nonce"] = str(uuid.uuid4())
+        ledger["records"].append(self.new_reserved_row())
+        ledger["sequence"] = 2
+        self.write_test_ledger(ledger)
+        self.assert_history_denied()
+
+    def test_live_history_rejects_complete_to_reserved(self):
+        self.complete()
+        ledger = json.loads(self.ledger.read_bytes())
+        ledger["records"][0].update(state="reserved", receipt_sha256="")
+        ledger["records"].extend(self.new_reserved_row() for _ in range(2))
+        ledger["sequence"] = 3
+        self.write_test_ledger(ledger)
+        self.assert_history_denied()
+
+    def test_live_history_rejects_completed_receipt_change(self):
+        self.complete()
+        ledger = json.loads(self.ledger.read_bytes())
+        ledger["records"][0]["receipt_sha256"] = digest(b"synthetic replacement")
+        ledger["records"].append(self.new_reserved_row())
+        ledger["sequence"] = 3
+        self.write_test_ledger(ledger)
+        self.assert_history_denied()
+
+    def test_live_history_rejects_reordered_records(self):
+        self.reserve_without_job()
+        ledger = json.loads(self.ledger.read_bytes())
+        ledger["records"].insert(0, self.new_reserved_row())
+        ledger["sequence"] = 2
+        self.write_test_ledger(ledger)
+        self.assert_history_denied()
+
+    def test_live_history_accepts_concurrent_valid_extensions(self):
+        self.complete()  # The observing instance has a nonempty prefix.
+        grants = [fixture_grant(self.trust, int(time.time())) for _ in range(2)]
+        def attempt(pair):
+            fd = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                return Authority(fd, self.trust).run_fixture(
+                    *pair, FIXTURE, dict(DEPENDENCIES))
+            finally:
+                os.close(fd)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt, grants))
+        for result in results:
+            self.assertEqual(self.authority.reconcile(result["job_id"]), result)
+        self.assertEqual(json.loads(self.ledger.read_bytes())["sequence"], 6)
+
+    def test_documented_limitation_fresh_instance_joint_rollback(self):
+        # Explicit LIMITATION, not a security pass: old authentic synthetic
+        # pairs remain valid for a new instance with no independent history.
+        old = self.ledger.read_bytes(), self.anchor.read_bytes()
+        self.reserve_without_job()
+        self.ledger.write_bytes(old[0])
+        self.anchor.write_bytes(old[1])
+        self.assert_authority_quarantine("authority_high_water_denied")
+        fresh = Authority(self.fd, self.trust)
+        with self.assertRaisesRegex(Denied, "^unknown_job$"):
+            fresh.reconcile(self.job_id)
+        self.assert_unused()
+
+    def test_anchor_mac_tamper_denied(self):
+        anchor = json.loads(self.anchor.read_bytes())
+        anchor["mac_sha256"] = "0" * 64
+        self.anchor.write_bytes(canonical(anchor))
+        self.assert_authority_quarantine("ledger_anchor_mismatch")
+        with self.assertRaisesRegex(Denied, "^ledger_anchor_mismatch$"):
+            self.run_fixture()
+
+    def test_anchor_rejects_grant_domain_mac(self):
+        anchor = json.loads(self.anchor.read_bytes())
+        anchor["mac_sha256"] = self.sig.hex()
+        self.anchor.write_bytes(canonical(anchor))
+        self.assert_authority_quarantine("ledger_anchor_mismatch")
+
+    def test_reconcile_busy_distinct_and_read_only(self):
+        fd = os.open(self.root / "authority" / "lock", os.O_RDWR | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            before = self.snapshot(self.ledger, self.anchor)
+            start = time.monotonic()
+            with self.assertRaisesRegex(Denied, "^authority_busy$"):
+                self.authority.reconcile(self.job_id)
+            self.assertLess(time.monotonic() - start, 4)
+            self.assertEqual(before, self.snapshot(self.ledger, self.anchor))
+        finally:
+            os.close(fd)
+
+    def test_reconcile_transient_io_distinct_and_read_only(self):
+        before = self.snapshot(self.ledger, self.anchor)
+        with patch("fixture.read_file", side_effect=OSError(errno.EIO, "fixture")):
+            with self.assertRaisesRegex(Denied, "^authority_io_denied$"):
+                self.authority.reconcile(self.job_id)
+        self.assertEqual(before, self.snapshot(self.ledger, self.anchor))
+        self.complete()
+
+    def test_reconcile_wrong_parent_context_distinct(self):
+        self.root.chmod(0o755)
+        try:
+            before = self.snapshot(self.ledger, self.anchor)
+            with self.assertRaisesRegex(Denied, "^authority_parent_context_denied$"):
+                self.authority.reconcile(self.job_id)
+            self.assertEqual(before, self.snapshot(self.ledger, self.anchor))
+        finally:
+            self.root.chmod(0o700)
+
+    def test_anchor_pending_distinct_and_preserved(self):
+        pending = self.anchor.with_suffix(".json.pending")
+        pending.write_bytes(b"synthetic interruption")
+        pending.chmod(0o600)
+        before = self.snapshot(pending)
+        self.assert_authority_quarantine("authority_pending_record_denied")
+        with self.assertRaisesRegex(Denied, "^authority_pending_record_denied$"):
+            self.run_fixture()
+        self.assertEqual(before, self.snapshot(pending))
+
+    def test_initialize_conflict_no_overwrite(self):
+        with tempfile.TemporaryDirectory(prefix="kh-init-", dir=self.tmp.name) as tmp:
+            fd = os.open(tmp, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                # Simulate another initializer winning creation of the probe.
+                with patch("fixture.check_directory_creation_mode",
+                           side_effect=FileExistsError(errno.EEXIST, "fixture")):
+                    with self.assertRaisesRegex(Denied, "^initialization_conflict$"):
+                        initialize(fd)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+            finally:
+                os.close(fd)
+
+    def test_initialize_io_failure_fixed_reason(self):
+        with tempfile.TemporaryDirectory(prefix="kh-init-", dir=self.tmp.name) as tmp:
+            fd = os.open(tmp, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                with patch("fixture.mkdir", side_effect=OSError(errno.EIO, "fixture")):
+                    with self.assertRaisesRegex(Denied, "^initialization_io_denied$"):
+                        initialize(fd)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+            finally:
+                os.close(fd)
+
+    def test_ledger_depth_denied(self):
+        self.ledger.write_bytes(b'{"x":' + b"[" * fixture.MAX_JSON_DEPTH +
+                                b"0" + b"]" * fixture.MAX_JSON_DEPTH + b"}")
+        self.assert_authority_quarantine("record_depth_denied")
+
+    def test_ledger_nonfinite_denied(self):
+        self.ledger.write_bytes(b'{"x":NaN}')
+        self.assert_authority_quarantine("nonfinite")
+
+    def test_ledger_budget_denied(self):
+        self.ledger.write_bytes(b"x" * (fixture.MAX_LEDGER + 1))
+        self.assert_authority_quarantine("ledger_budget_denied")
+
+    def test_authenticated_invalid_grants_do_not_lock(self):
+        for changes, reason in (({"scope": "invalid"}, "scope_denied"),
+                                 ({"policy_sha256": "0" * 64}, "fixture_binding_denied")):
+            with self.subTest(reason=reason), patch.object(self.authority, "locked") as lock:
+                self.deny_unused(reason, *self.grant(**changes))
+                lock.assert_not_called()
+
+    def test_dirty_reserved_job_blocks_authority_without_repair(self):
+        self.complete()
+        raw, sig = fixture_grant(self.trust, int(time.time()))
+        with self.assertRaisesRegex(Interrupted, "^after_handoff$"):
+            self.run_fixture(raw, sig, fault="after_handoff")
+        dirty = self.jobs / json.loads(raw)["job_id"] / "unexpected"
+        dirty.write_bytes(b"synthetic")
+        before = self.snapshot(self.ledger, self.anchor, dirty)
+        self.assert_authority_quarantine("reserved_tree_denied")
+        raw, sig = fixture_grant(self.trust, int(time.time()))
+        with self.assertRaisesRegex(Denied, "^reserved_tree_denied$"):
+            self.run_fixture(raw, sig)
+        self.assertEqual(before, self.snapshot(self.ledger, self.anchor, dirty))
+
+    def test_tampered_completion_blocks_new_admission_not_other_reconcile(self):
+        first = self.complete()
+        raw, sig = fixture_grant(self.trust, int(time.time()))
+        second = self.run_fixture(raw, sig)
+        path = self.jobs / second["job_id"] / "result.synthetic"
+        path.chmod(0o600)
+        path.write_bytes(b"synthetic damage")
+        path.chmod(0o400)
+        before = self.snapshot(self.ledger, self.anchor, path)
+        self.assertEqual(self.authority.reconcile(first["job_id"]), first)
+        self.assertEqual(self.authority.reconcile(second["job_id"])["status"],
+                         "quarantine_artifacts")
+        raw, sig = fixture_grant(self.trust, int(time.time()))
+        with self.assertRaisesRegex(Denied, "^handoff_binding_denied$"):
+            self.run_fixture(raw, sig)
+        self.assertEqual(before, self.snapshot(self.ledger, self.anchor, path))
+
+    def test_fixture_trust_pickle_denied(self):
+        self.assertNotIn(repr(self.trust.key), repr(self.trust))
+        with self.assertRaisesRegex(TypeError, "^fixture trust serialization denied$"):
+            pickle.dumps(self.trust)
 
 
 if __name__ == "__main__":
